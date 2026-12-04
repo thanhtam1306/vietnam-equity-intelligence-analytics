@@ -776,6 +776,16 @@ async function runQuery(question, opts = {}) {
     } else {
       renderQueryResult(data);
     }
+  } catch (err) {
+    const errRes = {
+      status: "error",
+      error_message: `Không kết nối được máy chủ phân tích (${err && err.message ? err.message : "lỗi mạng"}).`,
+    };
+    if (fromChat) {
+      appendChatTurn(q, errRes);
+    } else {
+      renderQueryResult(errRes);
+    }
   } finally {
     if (fromChat && sendBtn) {
       sendBtn.disabled = false;
@@ -1114,16 +1124,24 @@ async function initApp() {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // Floating Chat Drawer
+  // Floating Chat Drawer (dùng click + Enter thay vì <form> submit để không bị sandbox iframe Power BI chặn allow-forms)
   document.getElementById("chatFab").addEventListener("click", () => toggleChatDrawer());
   document.getElementById("btnCloseChat").addEventListener("click", () => toggleChatDrawer(false));
-  document.getElementById("chatForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
+  const submitChatQuestion = async () => {
+    const sendBtn = document.getElementById("btnSendChat");
+    if (sendBtn && sendBtn.disabled) return;
     const inp = document.getElementById("chatInput");
-    const q = inp.value.trim();
+    const q = (inp ? inp.value : "").trim();
     if (!q) return;
     inp.value = "";
     await runQuery(q, { fromChat: true });
+  };
+  document.getElementById("btnSendChat").addEventListener("click", submitChatQuestion);
+  document.getElementById("chatInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      submitChatQuestion();
+    }
   });
 
   // Quick-view suggestion links

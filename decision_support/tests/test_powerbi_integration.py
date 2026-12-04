@@ -52,10 +52,17 @@ def test_flask_allows_iframe_and_syncs_url_filters():
     assert "X-Frame-Options" not in r_home.headers
     assert "Content-Security-Policy" not in r_home.headers
     assert r_home.headers.get("Access-Control-Allow-Origin") == "*"
+    assert "no-store" in r_home.headers.get("Cache-Control", "")
+    html = r_home.get_data(as_text=True)
+    # Power BI sandbox iframe không bật allow-forms -> không dùng <form> / type="submit" cho chat
+    assert "<form" not in html
+    assert 'type="submit"' not in html
+    assert 'type="button" id="btnSendChat"' in html
 
     r_opt = client.options("/api/investigate", headers={"Origin": "null"})
     assert r_opt.status_code == 204
     assert r_opt.headers.get("Access-Control-Allow-Origin") == "*"
+    assert r_opt.headers.get("Access-Control-Allow-Private-Network") == "true"
     assert "POST" in r_opt.headers.get("Access-Control-Allow-Methods", "")
 
     r_init = client.get("/api/init?quarter=2025-Q4&ticker=VCB&page=chi_tiet_cp")

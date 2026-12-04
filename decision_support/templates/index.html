@@ -324,7 +324,7 @@
       </div>
     </div>
 
-    <form id="chatForm" class="chat-form">
+    <div id="chatForm" class="chat-form" role="search">
       <input
         type="text"
         id="chatInput"
@@ -332,10 +332,10 @@
         placeholder="Nhập câu hỏi về VN30 hoặc Power BI / DAX..."
         autocomplete="off"
       />
-      <button type="submit" id="btnSendChat" class="btn-primary chat-send-btn">Gửi</button>
-    </form>
+      <button type="button" id="btnSendChat" class="btn-primary chat-send-btn">Gửi</button>
+    </div>
   </aside>
 
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=20261204b"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=20261204c"></script>
 </body>
 </html>
