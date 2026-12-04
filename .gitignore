@@ -23,6 +23,12 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 
+# Power BI Local PBIP Cache / Duplicate Project Export (keep Dashboard.pbix + dax/*.tmdl)
+*.pbip
+*.Report/
+*.SemanticModel/
+.pbi/
+
 # Scratch, Backups & Temp files
 scratch/
 *.bak
