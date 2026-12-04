@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261204b" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261204c" />
   <script src="{{ url_for('static', filename='vendor/echarts.min.js') }}"></script>
 </head>
 <body>
@@ -315,7 +315,10 @@
   <aside id="chatDrawer" class="chat-drawer hidden" aria-label="Hội thoại tra cứu dữ liệu VN30">
     <div class="chat-header">
       <div class="chat-title">Tra cứu dữ liệu VN30</div>
-      <button type="button" id="btnCloseChat" class="chat-close-btn" title="Thu gọn khung hỏi đáp">✕</button>
+      <div class="chat-header-actions">
+        <button type="button" id="btnClearChat" class="chat-clear-btn hidden" title="Xóa toàn bộ lịch sử hội thoại để bắt đầu phiên mới">Xóa hội thoại</button>
+        <button type="button" id="btnCloseChat" class="chat-close-btn" title="Thu gọn khung hỏi đáp">✕</button>
+      </div>
     </div>
 
     <div id="chatMessages" class="chat-messages">
@@ -336,6 +339,6 @@
     </div>
   </aside>
 
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=20261204d"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=20261204e"></script>
 </body>
 </html>

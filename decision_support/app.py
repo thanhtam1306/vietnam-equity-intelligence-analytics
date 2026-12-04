@@ -17,6 +17,13 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
 
 from decision_support.core.catalog import load_metadata_snapshot
+from decision_support.core.chat_store import (
+    DEFAULT_TTL_SECONDS,
+    append_turn,
+    build_session_key,
+    clear_history,
+    get_history,
+)
 from decision_support.core.db import test_connection
 from decision_support.engine.equity_engine import get_equity_engine
 from decision_support.engine.portfolio_simulator import simulate_portfolio
@@ -46,13 +53,20 @@ def allow_powerbi_iframe(response):
     response.headers.pop("X-Frame-Options", None)
     response.headers.pop("Content-Security-Policy", None)
     response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
     response.headers["Access-Control-Allow-Headers"] = "Content-Type, Accept"
     response.headers["Access-Control-Allow-Private-Network"] = "true"
     response.headers["Access-Control-Max-Age"] = "86400"
     if response.mimetype == "text/html":
         response.headers["Cache-Control"] = "no-store, max-age=0"
     return response
+
+
+def _resolve_chat_session_key(explicit_sid: Optional[str] = None) -> str:
+    forwarded_for = request.headers.get("X-Forwarded-For", "")
+    client_ip = forwarded_for or (request.remote_addr or "unknown")
+    user_agent = request.headers.get("User-Agent", "")
+    return build_session_key(client_ip, user_agent, explicit_session_id=explicit_sid)
 
 
 def _extract_filters(payload: Optional[Dict[str, Any]]) -> Dict[str, Optional[str]]:
@@ -133,10 +147,41 @@ def api_investigate():
     filters = _extract_filters(payload.get("filters"))
     prefer_llm = bool(payload.get("prefer_llm", False))
     active_page = (payload.get("active_page") or "").strip() or None
+    save_chat = bool(payload.get("save_chat", False))
+    explicit_sid = (payload.get("session_id") or "").strip() or None
     engine = get_equity_engine()
     result = engine.query(question, filters=filters, prefer_llm=prefer_llm, active_page=active_page)
+    if save_chat and question:
+        session_key = _resolve_chat_session_key(explicit_sid)
+        append_turn(session_key, question, result)
     status_code = 200 if result.get("status") == "ok" else 400
     return jsonify(result), status_code
+
+
+@app.route("/api/chat-history", methods=["GET", "DELETE"])
+def api_chat_history():
+    explicit_sid = (request.args.get("session_id") or "").strip() or None
+    session_key = _resolve_chat_session_key(explicit_sid)
+    if request.method == "DELETE":
+        clear_history(session_key)
+        return jsonify({"status": "ok", "cleared": True})
+    turns = get_history(session_key)
+    return jsonify(
+        {
+            "status": "ok",
+            "history": turns,
+            "ttl_seconds": DEFAULT_TTL_SECONDS,
+        }
+    )
+
+
+@app.route("/api/chat-history/clear", methods=["POST"])
+def api_chat_history_clear():
+    payload = request.get_json(silent=True) or {}
+    explicit_sid = (payload.get("session_id") or request.args.get("session_id") or "").strip() or None
+    session_key = _resolve_chat_session_key(explicit_sid)
+    clear_history(session_key)
+    return jsonify({"status": "ok", "cleared": True})
 
 
 @app.route("/api/simulate", methods=["POST"])

@@ -58,6 +58,7 @@ def test_flask_allows_iframe_and_syncs_url_filters():
     assert "<form" not in html
     assert 'type="submit"' not in html
     assert 'type="button" id="btnSendChat"' in html
+    assert 'id="btnClearChat"' in html
 
     r_opt = client.options("/api/investigate", headers={"Origin": "null"})
     assert r_opt.status_code == 204
@@ -90,3 +91,89 @@ def test_investigate_endpoint_supports_powerbi_guide():
     assert data["status"] == "ok"
     assert data["intent_code"] == "POWER_BI_GUIDE"
     assert "Median P/E Ratio" in data["sql_query"]
+
+
+def test_chat_history_persists_across_slicer_reloads_and_clears(tmp_path, monkeypatch):
+    from decision_support.core import chat_store
+
+    test_db = str(tmp_path / "test_chat_sessions.sqlite3")
+    monkeypatch.setattr(chat_store, "DEFAULT_STORE_PATH", test_db)
+    # Rebind default arg references in app via monkeypatching wrapper functions
+    orig_get = chat_store.get_history
+    orig_append = chat_store.append_turn
+    orig_clear = chat_store.clear_history
+
+    import decision_support.app as app_module
+
+    monkeypatch.setattr(
+        app_module,
+        "get_history",
+        lambda key, **kw: orig_get(key, db_path=test_db, **kw),
+    )
+    monkeypatch.setattr(
+        app_module,
+        "append_turn",
+        lambda key, q, r, **kw: orig_append(key, q, r, db_path=test_db, **kw),
+    )
+    monkeypatch.setattr(
+        app_module,
+        "clear_history",
+        lambda key, **kw: orig_clear(key, db_path=test_db, **kw),
+    )
+
+    client = app.test_client()
+    pbi_headers = {
+        "X-Forwarded-For": "203.0.113.42",
+        "User-Agent": "PowerBI-Desktop-WebView2/Test",
+    }
+
+    # 1. Ban đầu rỗng
+    r0 = client.get("/api/chat-history", headers=pbi_headers)
+    assert r0.status_code == 200
+    assert r0.get_json()["history"] == []
+
+    # 2. Gửi câu hỏi từ khung chat (save_chat=True)
+    r_ask = client.post(
+        "/api/investigate",
+        headers=pbi_headers,
+        json={
+            "question": "Top 10 mã dẫn đầu thanh khoản VN30?",
+            "filters": {"quarter": "2026-Q3"},
+            "save_chat": True,
+        },
+    )
+    assert r_ask.status_code == 200
+
+    # 3. Mô phỏng Power BI đổi Slicer → iframe reload và gọi GET /api/chat-history
+    r1 = client.get("/api/chat-history", headers=pbi_headers)
+    assert r1.status_code == 200
+    hist = r1.get_json()["history"]
+    assert len(hist) == 1
+    assert hist[0]["question"] == "Top 10 mã dẫn đầu thanh khoản VN30?"
+    assert hist[0]["result"]["status"] == "ok"
+
+    # 4. Người dùng bấm "Xóa hội thoại"
+    r_clr = client.post("/api/chat-history/clear", headers=pbi_headers, json={})
+    assert r_clr.status_code == 200
+    assert r_clr.get_json()["cleared"] is True
+
+    r2 = client.get("/api/chat-history", headers=pbi_headers)
+    assert r2.get_json()["history"] == []
+
+
+def test_chat_store_ttl_expiration(tmp_path):
+    from decision_support.core import chat_store
+
+    test_db = str(tmp_path / "ttl_test.sqlite3")
+    key = chat_store.build_session_key("10.0.0.1", "TestUA")
+    chat_store.append_turn(key, "Câu hỏi cũ", {"status": "ok"}, db_path=test_db, ttl_seconds=7200)
+    assert len(chat_store.get_history(key, db_path=test_db, ttl_seconds=7200)) == 1
+
+    # Lùi timestamp quá 2 giờ để kiểm tra cơ chế tự dọn TTL
+    import sqlite3
+    import time
+
+    with sqlite3.connect(test_db) as conn:
+        conn.execute("UPDATE chat_sessions SET updated_at = ?", (time.time() - 7300,))
+
+    assert chat_store.get_history(key, db_path=test_db, ttl_seconds=7200) == []

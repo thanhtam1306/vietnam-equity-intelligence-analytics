@@ -626,13 +626,37 @@ function renderMainChart(cfg) {
   state.mainChart.setOption(option, true);
 }
 
-// --- FLOATING CORNER CHAT DRAWER (IN-MEMORY SESSION ONLY) ---
+// --- FLOATING CORNER CHAT DRAWER (2-LAYER PERSISTENCE: sessionStorage + SERVER TEMP STORE) ---
+const CHAT_STORAGE_KEY = "vn30_chat_history_v1";
+
+function saveChatHistoryLocal() {
+  try {
+    const completed = state.chatHistory
+      .filter((item) => item && item.question && item.result)
+      .slice(-20);
+    sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(completed));
+  } catch (_) {}
+}
+
+function loadChatHistoryLocal() {
+  try {
+    const raw = sessionStorage.getItem(CHAT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
 function toggleChatDrawer(forceOpen = null) {
   const drawer = document.getElementById("chatDrawer");
   if (!drawer) return;
   const shouldOpen = forceOpen === null ? drawer.classList.contains("hidden") : forceOpen;
   drawer.classList.toggle("hidden", !shouldOpen);
   if (shouldOpen) {
+    const box = document.getElementById("chatMessages");
+    if (box) box.scrollTop = box.scrollHeight;
     const inp = document.getElementById("chatInput");
     if (inp) setTimeout(() => inp.focus(), 40);
   }
@@ -640,10 +664,59 @@ function toggleChatDrawer(forceOpen = null) {
 
 function updateChatBadge() {
   const badge = document.getElementById("chatCountBadge");
-  if (!badge) return;
+  const clearBtn = document.getElementById("btnClearChat");
   const count = state.chatHistory.length;
-  badge.textContent = String(count);
-  badge.classList.toggle("hidden", count === 0);
+  if (badge) {
+    badge.textContent = String(count);
+    badge.classList.toggle("hidden", count === 0);
+  }
+  if (clearBtn) {
+    clearBtn.classList.toggle("hidden", count === 0);
+  }
+}
+
+function renderChatReplyContent(replyDiv, idx, res) {
+  replyDiv.classList.remove("chat-msg-loading");
+  replyDiv.innerHTML = "";
+
+  if (!res || res.status !== "ok") {
+    replyDiv.textContent = `Không truy vấn được: ${(res && res.error_message) || "Lỗi không xác định"}`;
+    return;
+  }
+
+  const titleEl = document.createElement("strong");
+  titleEl.textContent = res.intent_title || "Kết quả tra cứu";
+  replyDiv.appendChild(titleEl);
+
+  const ul = document.createElement("ul");
+  (res.summary_note?.bullets || []).forEach((b) => {
+    const li = document.createElement("li");
+    const st = document.createElement("strong");
+    st.textContent = `${b.label || ""}: `;
+    li.appendChild(st);
+    li.appendChild(document.createTextNode(String(b.text || "")));
+    ul.appendChild(li);
+  });
+  replyDiv.appendChild(ul);
+
+  const metaRow = document.createElement("div");
+  metaRow.className = "chat-reply-meta";
+  const info = document.createElement("span");
+  info.textContent = `${res.total_rows} dòng • ${res.latency_ms} ms`;
+  metaRow.appendChild(info);
+
+  const syncBtn = document.createElement("button");
+  syncBtn.type = "button";
+  syncBtn.className = "chat-sync-btn";
+  syncBtn.textContent = "Xem trên biểu đồ →";
+  syncBtn.addEventListener("click", () => {
+    const saved = state.chatHistory[idx];
+    if (!saved || !saved.result) return;
+    switchTab("research");
+    renderQueryResult(saved.result);
+  });
+  metaRow.appendChild(syncBtn);
+  replyDiv.appendChild(metaRow);
 }
 
 function startChatTurn(question) {
@@ -688,47 +761,83 @@ function finishChatTurn(pendingTurn, res) {
   if (state.chatHistory[idx]) {
     state.chatHistory[idx].result = res;
   }
-
-  replyDiv.classList.remove("chat-msg-loading");
-  replyDiv.innerHTML = "";
-
-  if (res.status !== "ok") {
-    replyDiv.textContent = `Không truy vấn được: ${res.error_message || "Lỗi không xác định"}`;
-  } else {
-    const titleEl = document.createElement("strong");
-    titleEl.textContent = res.intent_title || "Kết quả tra cứu";
-    replyDiv.appendChild(titleEl);
-
-    const ul = document.createElement("ul");
-    (res.summary_note?.bullets || []).forEach((b) => {
-      const li = document.createElement("li");
-      const st = document.createElement("strong");
-      st.textContent = `${b.label || ""}: `;
-      li.appendChild(st);
-      li.appendChild(document.createTextNode(String(b.text || "")));
-      ul.appendChild(li);
-    });
-    replyDiv.appendChild(ul);
-
-    const metaRow = document.createElement("div");
-    metaRow.className = "chat-reply-meta";
-    const info = document.createElement("span");
-    info.textContent = `${res.total_rows} dòng • ${res.latency_ms} ms`;
-    metaRow.appendChild(info);
-
-    const syncBtn = document.createElement("button");
-    syncBtn.type = "button";
-    syncBtn.className = "chat-sync-btn";
-    syncBtn.textContent = "Xem trên biểu đồ →";
-    syncBtn.addEventListener("click", () => {
-      switchTab("research");
-      renderQueryResult(state.chatHistory[idx].result);
-    });
-    metaRow.appendChild(syncBtn);
-    replyDiv.appendChild(metaRow);
-  }
-
+  renderChatReplyContent(replyDiv, idx, res);
+  saveChatHistoryLocal();
   if (box) box.scrollTop = box.scrollHeight;
+}
+
+function restoreChatHistory(turns) {
+  if (!Array.isArray(turns) || !turns.length) return;
+  const box = document.getElementById("chatMessages");
+  const empty = document.getElementById("chatEmpty");
+  if (empty) empty.classList.add("hidden");
+
+  turns.forEach((turn) => {
+    if (!turn || !turn.question || !turn.result) return;
+    const idx = state.chatHistory.length;
+    state.chatHistory.push({ question: turn.question, result: turn.result });
+
+    const wrap = document.createElement("div");
+    wrap.className = "chat-msg";
+
+    const userDiv = document.createElement("div");
+    userDiv.className = "chat-msg-user";
+    userDiv.textContent = turn.question;
+    wrap.appendChild(userDiv);
+
+    const replyDiv = document.createElement("div");
+    replyDiv.className = "chat-msg-reply";
+    renderChatReplyContent(replyDiv, idx, turn.result);
+    wrap.appendChild(replyDiv);
+
+    box.appendChild(wrap);
+  });
+
+  updateChatBadge();
+  saveChatHistoryLocal();
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+async function clearChatHistory() {
+  state.chatHistory = [];
+  try {
+    sessionStorage.removeItem(CHAT_STORAGE_KEY);
+  } catch (_) {}
+
+  const box = document.getElementById("chatMessages");
+  if (box) {
+    box.querySelectorAll(".chat-msg").forEach((el) => el.remove());
+  }
+  const empty = document.getElementById("chatEmpty");
+  if (empty) empty.classList.remove("hidden");
+  updateChatBadge();
+
+  try {
+    await fetch("/api/chat-history/clear", {
+      method: "POST",
+      credentials: "omit",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+  } catch (_) {}
+}
+
+async function hydrateChatHistory() {
+  // Lớp 1: sessionStorage tại trình duyệt (nhanh, dùng khi không bị sandbox chặn)
+  const localTurns = loadChatHistoryLocal();
+  if (localTurns.length) {
+    restoreChatHistory(localTurns);
+    return;
+  }
+  // Lớp 2: Bộ nhớ phiên tạm dùng chung trên máy chủ (vượt sandbox iframe Power BI khi đổi Slicer)
+  try {
+    const resp = await fetch("/api/chat-history", { credentials: "omit" });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (data && data.status === "ok" && Array.isArray(data.history) && data.history.length) {
+      restoreChatHistory(data.history);
+    }
+  } catch (_) {}
 }
 
 function renderQueryResult(res) {
@@ -794,6 +903,7 @@ async function runQuery(question, opts = {}) {
         question: q,
         filters: getFilters(),
         prefer_llm: fromChat,
+        save_chat: fromChat,
         active_page: state.activePage,
       }),
     });
@@ -1156,6 +1266,11 @@ async function initApp() {
   // Floating Chat Drawer (dùng click + Enter thay vì <form> submit để không bị sandbox iframe Power BI chặn allow-forms)
   document.getElementById("chatFab").addEventListener("click", () => toggleChatDrawer());
   document.getElementById("btnCloseChat").addEventListener("click", () => toggleChatDrawer(false));
+  const clearChatBtn = document.getElementById("btnClearChat");
+  if (clearChatBtn) {
+    clearChatBtn.addEventListener("click", clearChatHistory);
+  }
+  hydrateChatHistory();
   const submitChatQuestion = async () => {
     const sendBtn = document.getElementById("btnSendChat");
     if (sendBtn && sendBtn.disabled) return;
