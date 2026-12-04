@@ -622,6 +622,9 @@ function renderMainChart(cfg) {
     };
   }
 
+  if (state.embedMode) {
+    option.animation = false;
+  }
   state.mainChart.clear();
   state.mainChart.setOption(option, true);
 }
@@ -1270,7 +1273,11 @@ async function initApp() {
   if (clearChatBtn) {
     clearChatBtn.addEventListener("click", clearChatHistory);
   }
-  hydrateChatHistory();
+  // Khôi phục tức thì lớp 1 (sessionStorage) nếu có; lớp 2 sẽ lấy trực tiếp từ /api/init (chỉ 1 HTTP request)
+  const localTurns = loadChatHistoryLocal();
+  if (localTurns.length) {
+    restoreChatHistory(localTurns);
+  }
   const submitChatQuestion = async () => {
     const sendBtn = document.getElementById("btnSendChat");
     if (sendBtn && sendBtn.disabled) return;
@@ -1383,6 +1390,10 @@ async function initApp() {
   renderKpis(data.kpis);
   renderQueryResult(data.initial_result);
   renderSimulation(data.initial_simulation);
+
+  if (state.chatHistory.length === 0 && Array.isArray(data.chat_history) && data.chat_history.length) {
+    restoreChatHistory(data.chat_history);
+  }
 
   const initTab = (urlParams.get("tab") || "").toLowerCase();
   if (initTab === "simulator" || initTab === "policies") {

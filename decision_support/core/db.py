@@ -43,7 +43,7 @@ PG_NAME = os.getenv("PGDATABASE", "vietnam_equity")
 _pg_pool = None
 _last_backend = "duckdb"
 _query_cache: Dict[Tuple[str, Optional[Tuple[Any, ...]], int], Tuple[float, pd.DataFrame]] = {}
-CACHE_TTL_SECONDS = float(os.getenv("QUERY_CACHE_TTL", "30"))
+CACHE_TTL_SECONDS = float(os.getenv("QUERY_CACHE_TTL", "300"))
 
 
 def clear_query_cache() -> None:

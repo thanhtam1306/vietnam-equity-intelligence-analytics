@@ -11,7 +11,8 @@ Hoặc qua Gunicorn:
 """
 
 import os
-from typing import Any, Dict, Optional
+import time
+from typing import Any, Dict, Optional, Tuple
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
@@ -59,7 +60,35 @@ def allow_powerbi_iframe(response):
     response.headers["Access-Control-Max-Age"] = "86400"
     if response.mimetype == "text/html":
         response.headers["Cache-Control"] = "no-store, max-age=0"
+    elif request.path.startswith("/static/"):
+        # Cache echarts.min.js (~1MB) và static assets có ?v= trên WebView2 để chuyển Slicer mượt tức thì
+        response.headers["Cache-Control"] = "public, max-age=604800"
     return response
+
+
+_default_sim_cache: Optional[Tuple[float, Dict[str, Any]]] = None
+_health_cache: Optional[Tuple[float, Dict[str, Any]]] = None
+_MEM_CACHE_TTL = 300.0
+
+
+def _get_cached_health() -> Dict[str, Any]:
+    global _health_cache
+    now = time.monotonic()
+    if _health_cache is not None and (now - _health_cache[0]) < _MEM_CACHE_TTL:
+        return _health_cache[1]
+    res = test_connection()
+    _health_cache = (now, res)
+    return res
+
+
+def _get_default_simulation() -> Dict[str, Any]:
+    global _default_sim_cache
+    now = time.monotonic()
+    if _default_sim_cache is not None and (now - _default_sim_cache[0]) < _MEM_CACHE_TTL:
+        return _default_sim_cache[1]
+    res = simulate_portfolio(45, 25, 10, 20, total_capital_bn=100)
+    _default_sim_cache = (now, res)
+    return res
 
 
 def _resolve_chat_session_key(explicit_sid: Optional[str] = None) -> str:
@@ -92,7 +121,7 @@ def api_health():
 @app.route("/api/init", methods=["GET"])
 def api_init():
     engine = get_equity_engine()
-    health = test_connection()
+    health = _get_cached_health()
     meta = load_metadata_snapshot()
     init_filters = _extract_filters(
         {
@@ -116,7 +145,10 @@ def api_init():
         default_q = "Top 5 mã khối ngoại bán ròng mạnh nhất và tác động của Thông tư 68/2024?"
 
     initial_result = engine.query(default_q, filters=init_filters, active_page=active_page)
-    initial_sim = simulate_portfolio(45, 25, 10, 20, total_capital_bn=100)
+    initial_sim = _get_default_simulation()
+
+    explicit_sid = (request.args.get("session_id") or "").strip() or None
+    chat_history = get_history(_resolve_chat_session_key(explicit_sid))
 
     return jsonify(
         {
@@ -128,6 +160,7 @@ def api_init():
             "kpis": kpis,
             "initial_result": initial_result,
             "initial_simulation": initial_sim,
+            "chat_history": chat_history,
         }
     )
 

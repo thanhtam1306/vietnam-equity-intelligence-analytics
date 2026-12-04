@@ -42,7 +42,7 @@ createOrReplace
 				VAR Sep = IF(FIND("?", DeepUrl, 1, 0) > 0, "&", "?")
 				VAR EmbedUrl = DeepUrl & Sep & "embed=1&theme=light&page=tro_ly_web"
 				RETURN
-				    "<iframe src='" & EmbedUrl & "' style='width:100%;height:620px;border:none;display:block;'></iframe>"
+				    "<iframe src='" & EmbedUrl & "' style='position:fixed;inset:0;width:100%;height:100%;border:none;margin:0;padding:0;display:block;'></iframe>"
 			displayFolder: 10. Web DSS Integration
 
 		measure 'DSS Sync Context Label' =
