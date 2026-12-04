@@ -1,0 +1,146 @@
+"""
+==============================================================================
+VIETNAM EQUITY INTELLIGENCE — DECISION SUPPORT WEB APPLICATION (FLASK)
+File: decision_support/app.py
+==============================================================================
+Ứng dụng web nội bộ tra cứu dữ liệu, phân tích dòng tiền & định giá VN30.
+Chạy cục bộ:
+    python -m decision_support.app
+Hoặc qua Gunicorn:
+    gunicorn decision_support.app:app
+"""
+
+import os
+from typing import Any, Dict, Optional
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, request
+
+from decision_support.core.catalog import load_metadata_snapshot
+from decision_support.core.db import test_connection
+from decision_support.engine.equity_engine import get_equity_engine
+from decision_support.engine.portfolio_simulator import simulate_portfolio
+
+load_dotenv()
+
+app = Flask(
+    __name__,
+    template_folder="templates",
+    static_folder="static",
+)
+app.config["JSON_AS_ASCII"] = False
+app.config["TEMPLATES_AUTO_RELOAD"] = True
+app.jinja_env.auto_reload = True
+
+
+@app.after_request
+def allow_powerbi_iframe(response):
+    """Cho phép nhúng ứng dụng vào iframe của Power BI Desktop / Service."""
+    response.headers.pop("X-Frame-Options", None)
+    response.headers["Content-Security-Policy"] = "frame-ancestors *"
+    return response
+
+
+def _extract_filters(payload: Optional[Dict[str, Any]]) -> Dict[str, Optional[str]]:
+    data = payload or {}
+    return {
+        "quarter": (data.get("quarter") or "").strip() or None,
+        "sector": (data.get("sector") or "").strip() or None,
+        "market_cap_tier": (data.get("market_cap_tier") or "").strip() or None,
+        "ticker": (data.get("ticker") or "").strip().upper() or None,
+    }
+
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/api/health", methods=["GET"])
+def api_health():
+    return jsonify(test_connection())
+
+
+@app.route("/api/init", methods=["GET"])
+def api_init():
+    engine = get_equity_engine()
+    health = test_connection()
+    meta = load_metadata_snapshot()
+    init_filters = _extract_filters(
+        {
+            "quarter": request.args.get("quarter"),
+            "sector": request.args.get("sector"),
+            "market_cap_tier": request.args.get("market_cap_tier"),
+            "ticker": request.args.get("ticker"),
+        }
+    )
+    active_page = (request.args.get("page") or "").strip() or None
+    kpis = engine.get_scoped_kpis(init_filters)
+
+    custom_q = (request.args.get("q") or "").strip()
+    if custom_q:
+        default_q = custom_q
+    elif init_filters.get("ticker"):
+        default_q = f"Phân tích chi tiết giao dịch mã {init_filters['ticker']}"
+    elif init_filters.get("sector"):
+        default_q = f"Top 10 mã dẫn đầu thanh khoản ngành {init_filters['sector']}?"
+    else:
+        default_q = "Top 5 mã khối ngoại bán ròng mạnh nhất và tác động của Thông tư 68/2024?"
+
+    initial_result = engine.query(default_q, filters=init_filters, active_page=active_page)
+    initial_sim = simulate_portfolio(45, 25, 10, 20, total_capital_bn=100)
+
+    return jsonify(
+        {
+            "health": health,
+            "llm_enabled": engine.semantic_analyst.is_available(),
+            "metadata": meta,
+            "applied_filters": init_filters,
+            "active_page": active_page,
+            "kpis": kpis,
+            "initial_result": initial_result,
+            "initial_simulation": initial_sim,
+        }
+    )
+
+
+@app.route("/api/kpis", methods=["POST"])
+def api_kpis():
+    payload = request.get_json(silent=True) or {}
+    filters = _extract_filters(payload.get("filters") or payload)
+    engine = get_equity_engine()
+    return jsonify({"status": "ok", "kpis": engine.get_scoped_kpis(filters)})
+
+
+@app.route("/api/investigate", methods=["POST"])
+def api_investigate():
+    payload = request.get_json(silent=True) or {}
+    question = (payload.get("question") or "").strip()
+    filters = _extract_filters(payload.get("filters"))
+    prefer_llm = bool(payload.get("prefer_llm", False))
+    active_page = (payload.get("active_page") or "").strip() or None
+    engine = get_equity_engine()
+    result = engine.query(question, filters=filters, prefer_llm=prefer_llm, active_page=active_page)
+    status_code = 200 if result.get("status") == "ok" else 400
+    return jsonify(result), status_code
+
+
+@app.route("/api/simulate", methods=["POST"])
+def api_simulate():
+    payload = request.get_json(silent=True) or {}
+    try:
+        res = simulate_portfolio(
+            w_core_bank=float(payload.get("w_core_bank", 45)),
+            w_value_nonbank=float(payload.get("w_value_nonbank", 25)),
+            w_growth_retail=float(payload.get("w_growth_retail", 10)),
+            w_cash=float(payload.get("w_cash", 20)),
+            total_capital_bn=float(payload.get("total_capital_bn", 100)),
+        )
+        return jsonify({"status": "ok", "simulation": res})
+    except Exception as exc:
+        return jsonify({"status": "error", "error_message": str(exc)}), 400
+
+
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", "8501"))
+    app.run(host="0.0.0.0", port=port, debug=False)

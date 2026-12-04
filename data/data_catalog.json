@@ -1,0 +1,141 @@
+{
+  "dataset_name": "Vietnam Equity Market Intelligence 2024",
+  "description": "Dữ liệu giao dịch khớp lệnh, khối ngoại và chỉ số tài chính nhóm VN30 thị trường chứng khoán Việt Nam năm 2024",
+  "generated_at": "2026-11-09",
+  "tables": {
+    "dim_sector": {
+      "type": "Dimension",
+      "grain": "1 dòng = 1 phân ngành ICB",
+      "row_count": 9,
+      "primary_key": [
+        "sector_id"
+      ],
+      "columns": [
+        "sector_id",
+        "sector_name_vn",
+        "sector_name_en",
+        "icb_level_1",
+        "icb_level_2"
+      ]
+    },
+    "dim_company": {
+      "type": "Dimension",
+      "grain": "1 dòng = 1 mã cổ phiếu niêm yết",
+      "row_count": 30,
+      "primary_key": [
+        "ticker"
+      ],
+      "foreign_keys": [
+        {
+          "column": "sector_id",
+          "references": "dim_sector.sector_id"
+        }
+      ],
+      "columns": [
+        "ticker",
+        "company_name",
+        "exchange",
+        "sector_id",
+        "listed_shares_million",
+        "market_cap_tier",
+        "founding_year"
+      ]
+    },
+    "dim_date": {
+      "type": "Dimension",
+      "grain": "1 dòng = 1 ngày theo lịch năm 2024",
+      "row_count": 730,
+      "primary_key": [
+        "date_id"
+      ],
+      "columns": [
+        "date_id",
+        "full_date",
+        "day_of_week",
+        "day_name",
+        "month",
+        "quarter",
+        "year",
+        "is_trading_day"
+      ]
+    },
+    "fact_daily_trading": {
+      "type": "Fact",
+      "grain": "1 dòng = 1 phiên giao dịch của 1 mã cổ phiếu",
+      "row_count": 7380,
+      "foreign_keys": [
+        {
+          "column": "trading_date",
+          "references": "dim_date.full_date"
+        },
+        {
+          "column": "ticker",
+          "references": "dim_company.ticker"
+        }
+      ],
+      "columns": [
+        "trading_date",
+        "ticker",
+        "open_price",
+        "high_price",
+        "low_price",
+        "close_price",
+        "reference_price",
+        "price_change",
+        "pct_change",
+        "volume",
+        "turnover_vnd",
+        "active_buy_volume",
+        "active_sell_volume"
+      ]
+    },
+    "fact_foreign_trading": {
+      "type": "Fact",
+      "grain": "1 dòng = Giao dịch khối ngoại 1 phiên của 1 mã cổ phiếu",
+      "row_count": 7380,
+      "foreign_keys": [
+        {
+          "column": "trading_date",
+          "references": "dim_date.full_date"
+        },
+        {
+          "column": "ticker",
+          "references": "dim_company.ticker"
+        }
+      ],
+      "columns": [
+        "trading_date",
+        "ticker",
+        "foreign_buy_volume",
+        "foreign_sell_volume",
+        "foreign_buy_value_vnd",
+        "foreign_sell_value_vnd",
+        "foreign_net_value_vnd"
+      ]
+    },
+    "fact_financial_ratios": {
+      "type": "Fact",
+      "grain": "1 dòng = 1 quý tài chính của 1 mã cổ phiếu",
+      "row_count": 210,
+      "foreign_keys": [
+        {
+          "column": "ticker",
+          "references": "dim_company.ticker"
+        }
+      ],
+      "columns": [
+        "fiscal_year",
+        "quarter",
+        "ticker",
+        "revenue_billion_vnd",
+        "net_profit_billion_vnd",
+        "net_profit_margin_pct",
+        "pe_ratio",
+        "pb_ratio",
+        "roe_pct",
+        "roa_pct",
+        "market_cap_billion_vnd"
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+﻿sector_id,sector_name_vn,sector_name_en,icb_level_1,icb_level_2
+SEC_BANK,Ngân hàng,Banking,Tài chính,Ngân hàng
+SEC_RE,Bất động sản,Real Estate,Tài chính,Bất động sản
+SEC_STEEL,Thép & Tài nguyên,Basic Resources,Nguyên vật liệu,Thép & Kim loại
+SEC_RETAIL,Bán lẻ & Tiêu dùng,Retail,Dịch vụ tiêu dùng,Bán lẻ
+SEC_TECH,Công nghệ thông tin,Technology,Công nghệ,Phần mềm & Dịch vụ CNTT
+SEC_FOOD,Thực phẩm & Đồ uống,Food & Beverage,Hàng tiêu dùng,Thực phẩm & Đồ uống
+SEC_ENERGY,Dầu khí & Năng lượng,Energy & Utilities,Dầu khí,Dầu khí & Khí đốt
+SEC_SEC,Dịch vụ chứng khoán,Financial Services,Tài chính,Môi giới & Đầu tư chứng khoán
+SEC_IND_RE,Bất động sản KCN,Industrial Park RE,Công nghiệp,Bất động sản công nghiệp

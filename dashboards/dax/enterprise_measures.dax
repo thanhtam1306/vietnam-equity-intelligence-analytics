@@ -1,0 +1,518 @@
+// ====================================================================
+// VIETNAM EQUITY INTELLIGENCE ANALYTICS - DYNAMIC ENTERPRISE DAX MEASURES
+// Chuẩn thiết kế: 100% Dynamic Context, Slicer-Aware, No Hardcoding
+// Thích ứng tự động khi nạp thêm dữ liệu ngày mới, quý mới (Incremental Load)
+// ====================================================================
+
+// --------------------------------------------------------------------
+// THƯ MỤC 01: EXECUTIVE LIQUIDITY KPIS (THANH KHOẢN TOÀN THỊ TRƯỜNG)
+// --------------------------------------------------------------------
+
+[Total Turnover (VND)] = 
+SUM(fact_daily_trading[turnover_vnd])
+
+[Total Turnover (Billion VND)] = 
+DIVIDE([Total Turnover (VND)], 1e9, 0)
+
+[Total Turnover (Trillion VND)] = 
+DIVIDE([Total Turnover (VND)], 1e12, 0)
+
+[Total Volume (Shares)] = 
+SUM(fact_daily_trading[volume])
+
+[Total Volume (Million Shares)] = 
+DIVIDE([Total Volume (Shares)], 1e6, 0)
+
+// Đếm số phiên giao dịch thực tế có phát sinh khớp lệnh trong ngữ cảnh lọc
+[Trading Days Count] = 
+DISTINCTCOUNT(fact_daily_trading[trading_date])
+
+// GTGD bình quân phiên: Tự động co giãn theo số ngày thực tế được lọc
+[Daily Avg Turnover (Billion VND)] = 
+DIVIDE([Total Turnover (Billion VND)], [Trading Days Count], 0)
+
+[Active Buy Volume] = 
+SUM(fact_daily_trading[active_buy_volume])
+
+[Active Sell Volume] = 
+SUM(fact_daily_trading[active_sell_volume])
+
+// Tỷ lệ lệnh mua chủ động: Xử lý an toàn mẫu số tránh chia cho 0
+[Active Buy Ratio (%)] = 
+VAR TotalActive = [Active Buy Volume] + [Active Sell Volume]
+RETURN
+    IF(
+        TotalActive > 0,
+        DIVIDE([Active Buy Volume] * 100.0, TotalActive, 0),
+        BLANK()
+    )
+
+
+// --------------------------------------------------------------------
+// THƯ MỤC 02: FOREIGN SMART MONEY FLOWS (DÒNG TIỀN KHỐI NGOẠI)
+// --------------------------------------------------------------------
+
+[Foreign Buy Value (Billion VND)] = 
+DIVIDE(SUM(fact_foreign_trading[foreign_buy_value_vnd]), 1e9, 0)
+
+[Foreign Sell Value (Billion VND)] = 
+DIVIDE(SUM(fact_foreign_trading[foreign_sell_value_vnd]), 1e9, 0)
+
+[Foreign Net Value (Billion VND)] = 
+DIVIDE(SUM(fact_foreign_trading[foreign_net_value_vnd]), 1e9, 0)
+
+[Foreign Net Value (Trillion VND)] = 
+DIVIDE(SUM(fact_foreign_trading[foreign_net_value_vnd]), 1e12, 0)
+
+// Tỷ lệ tham gia của khối ngoại trên tổng giao dịch thị trường
+[Foreign Participation Rate (%)] = 
+VAR ForeignTotal = SUM(fact_foreign_trading[foreign_buy_value_vnd]) + SUM(fact_foreign_trading[foreign_sell_value_vnd])
+VAR MarketTotalDoubled = [Total Turnover (VND)] * 2
+RETURN
+    DIVIDE(ForeignTotal * 100.0, MarketTotalDoubled, 0)
+
+// Dòng tiền ngoại lũy kế động (Running Total): 
+// Tự động neo theo ngày lớn nhất của ngữ cảnh lọc hiện tại, không cố định năm
+[Cumulative Foreign Net Value (Billion VND)] = 
+VAR MaxSelectedDate = MAX(dim_date[full_date])
+RETURN
+    IF(
+        NOT(ISBLANK(MaxSelectedDate)),
+        CALCULATE(
+            [Foreign Net Value (Billion VND)],
+            FILTER(
+                ALLSELECTED(dim_date[full_date]),
+                dim_date[full_date] <= MaxSelectedDate
+            )
+        ),
+        BLANK()
+    )
+
+
+// --------------------------------------------------------------------
+// THƯ MỤC 03: SECTOR DYNAMICS & ROTATION (PHÂN HÓA NHÓM NGÀNH ICB)
+// --------------------------------------------------------------------
+
+// Tổng thanh khoản của toàn bộ các ngành đang hiển thị trong bộ lọc
+[Turnover All Selected Sectors] = 
+CALCULATE(
+    [Total Turnover (VND)],
+    ALLSELECTED(dim_sector)
+)
+
+// Tỷ trọng đóng góp % của ngành hoặc mã cổ phiếu so với tổng thị trường
+[Turnover Contribution (%)] = 
+DIVIDE(
+    [Total Turnover (VND)] * 100.0,
+    [Turnover All Selected Sectors],
+    0
+)
+
+// Xếp hạng thanh khoản động theo ngành hoặc theo mã cổ phiếu
+[Turnover Rank] = 
+IF(
+    NOT(ISBLANK([Total Turnover (VND)])),
+    RANKX(
+        ALLSELECTED(dim_company[ticker]),
+        [Total Turnover (VND)],
+        ,
+        DESC,
+        DENSE
+    ),
+    BLANK()
+)
+
+
+// --------------------------------------------------------------------
+// THƯ MỤC 04: VALUATION & FINANCIAL RATIOS (ĐỊNH GIÁ & HIỆU QUẢ VỐN)
+// Tôn trọng Slicer: Nếu user chọn Quý/Năm thì tính theo kỳ đó; 
+// Nếu không chọn thì tự động fallback về kỳ báo cáo gần nhất có dữ liệu.
+// --------------------------------------------------------------------
+
+// Xác định năm tài chính tương ứng kỳ giao dịch đang lọc (tự lùi về kỳ BCTC gần nhất đã công bố)
+[Selected Fiscal Year] = 
+VAR MaxTradingDate = MAX(fact_daily_trading[trading_date])
+VAR MaxDatePeriod =
+    IF(
+        NOT(ISBLANK(MaxTradingDate)),
+        YEAR(MaxTradingDate) * 10 + QUARTER(MaxTradingDate),
+        99999
+    )
+VAR AvailablePeriods =
+    FILTER(
+        ALL(fact_financial_ratios[fiscal_year], fact_financial_ratios[quarter]),
+        fact_financial_ratios[fiscal_year] * 10 + VALUE(RIGHT(fact_financial_ratios[quarter], 1)) <= MaxDatePeriod
+    )
+VAR LatestPeriodKey =
+    MAXX(
+        AvailablePeriods,
+        fact_financial_ratios[fiscal_year] * 10 + VALUE(RIGHT(fact_financial_ratios[quarter], 1))
+    )
+RETURN
+    INT(DIVIDE(LatestPeriodKey, 10))
+
+// Xác định quý tài chính tương ứng kỳ giao dịch đang lọc (tự lùi về kỳ BCTC gần nhất đã công bố)
+[Selected Quarter] = 
+VAR MaxTradingDate = MAX(fact_daily_trading[trading_date])
+VAR MaxDatePeriod =
+    IF(
+        NOT(ISBLANK(MaxTradingDate)),
+        YEAR(MaxTradingDate) * 10 + QUARTER(MaxTradingDate),
+        99999
+    )
+VAR AvailablePeriods =
+    FILTER(
+        ALL(fact_financial_ratios[fiscal_year], fact_financial_ratios[quarter]),
+        fact_financial_ratios[fiscal_year] * 10 + VALUE(RIGHT(fact_financial_ratios[quarter], 1)) <= MaxDatePeriod
+    )
+VAR LatestPeriodKey =
+    MAXX(
+        AvailablePeriods,
+        fact_financial_ratios[fiscal_year] * 10 + VALUE(RIGHT(fact_financial_ratios[quarter], 1))
+    )
+VAR QtrNum = MOD(LatestPeriodKey, 10)
+RETURN
+    IF(NOT(ISBLANK(LatestPeriodKey)), "Q" & QtrNum, BLANK())
+
+// Vốn hóa thị trường tại kỳ tài chính được chọn
+[Market Cap (Trillion VND)] = 
+VAR TargetYear = [Selected Fiscal Year]
+VAR TargetQuarter = [Selected Quarter]
+RETURN
+    DIVIDE(
+        CALCULATE(
+            SUM(fact_financial_ratios[market_cap_billion_vnd]),
+            fact_financial_ratios[fiscal_year] = TargetYear,
+            fact_financial_ratios[quarter] = TargetQuarter
+        ),
+        1000.0,
+        0
+    )
+
+[Quarterly Revenue (Billion VND)] = 
+VAR TargetYear = [Selected Fiscal Year]
+VAR TargetQuarter = [Selected Quarter]
+RETURN
+    CALCULATE(
+        SUM(fact_financial_ratios[revenue_billion_vnd]),
+        fact_financial_ratios[fiscal_year] = TargetYear,
+        fact_financial_ratios[quarter] = TargetQuarter
+    )
+
+[Quarterly Net Profit (Billion VND)] = 
+VAR TargetYear = [Selected Fiscal Year]
+VAR TargetQuarter = [Selected Quarter]
+RETURN
+    CALCULATE(
+        SUM(fact_financial_ratios[net_profit_billion_vnd]),
+        fact_financial_ratios[fiscal_year] = TargetYear,
+        fact_financial_ratios[quarter] = TargetQuarter
+    )
+
+// ROE bình quân tại kỳ tài chính được chọn
+[Average ROE (%)] = 
+VAR TargetYear = [Selected Fiscal Year]
+VAR TargetQuarter = [Selected Quarter]
+RETURN
+    CALCULATE(
+        AVERAGE(fact_financial_ratios[roe_pct]),
+        fact_financial_ratios[fiscal_year] = TargetYear,
+        fact_financial_ratios[quarter] = TargetQuarter
+    )
+
+// P/E bình quân loại trừ P/E âm hoặc dị biệt (chỉ lấy P/E > 0)
+[Average P/E Ratio] = 
+VAR TargetYear = [Selected Fiscal Year]
+VAR TargetQuarter = [Selected Quarter]
+RETURN
+    CALCULATE(
+        AVERAGE(fact_financial_ratios[pe_ratio]),
+        fact_financial_ratios[fiscal_year] = TargetYear,
+        fact_financial_ratios[quarter] = TargetQuarter,
+        fact_financial_ratios[pe_ratio] > 0
+    )
+
+// P/B bình quân loại trừ P/B <= 0
+[Average P/B Ratio] = 
+VAR TargetYear = [Selected Fiscal Year]
+VAR TargetQuarter = [Selected Quarter]
+RETURN
+    CALCULATE(
+        AVERAGE(fact_financial_ratios[pb_ratio]),
+        fact_financial_ratios[fiscal_year] = TargetYear,
+        fact_financial_ratios[quarter] = TargetQuarter,
+        fact_financial_ratios[pb_ratio] > 0
+    )
+
+
+// --------------------------------------------------------------------
+// THƯ MỤC 05: TECHNICAL INDICATORS & MOMENTUM (XU HƯỚNG KỸ THUẬT)
+// Tự động kiểm tra đủ 20 phiên giao dịch thực tế trước khi tính toán
+// --------------------------------------------------------------------
+
+[Current Close Price] = 
+VAR LatestDateWithPrice = 
+    CALCULATE(
+        MAX(fact_daily_trading[trading_date]),
+        fact_daily_trading[close_price] > 0
+    )
+RETURN
+    IF(
+        NOT(ISBLANK(LatestDateWithPrice)),
+        CALCULATE(
+            AVERAGE(fact_daily_trading[close_price]),
+            fact_daily_trading[trading_date] = LatestDateWithPrice
+        ),
+        BLANK()
+    )
+
+[SMA 20 Close Price] = 
+VAR CurrentDate = MAX(dim_date[full_date])
+VAR HistoricalTradingDays = 
+    TOPN(
+        20,
+        FILTER(
+            ALL(dim_date[full_date]),
+            dim_date[full_date] <= CurrentDate &&
+            CALCULATE(COUNTROWS(fact_daily_trading)) > 0
+        ),
+        dim_date[full_date],
+        DESC
+    )
+VAR DaysCount = COUNTROWS(HistoricalTradingDays)
+RETURN
+    // Chỉ tính khi có đủ tối thiểu 20 phiên giao dịch có dữ liệu thực tế
+    IF(
+        DaysCount >= 20,
+        CALCULATE(
+            AVERAGE(fact_daily_trading[close_price]),
+            HistoricalTradingDays
+        ),
+        BLANK()
+    )
+
+[Price vs SMA 20 Divergence (%)] = 
+VAR SmaVal = [SMA 20 Close Price]
+VAR CloseVal = [Current Close Price]
+RETURN
+    IF(
+        NOT(ISBLANK(SmaVal)) && NOT(ISBLANK(CloseVal)) && SmaVal > 0,
+        DIVIDE((CloseVal - SmaVal) * 100.0, SmaVal, 0),
+        BLANK()
+    )
+
+
+// --------------------------------------------------------------------
+// THƯ MỤC 06: LEGAL & REGULATORY FRAMEWORK (CHÍNH SÁCH & PHÁP LÝ)
+// --------------------------------------------------------------------
+
+[Total Policies Count] = 
+COUNTROWS(dim_legal_policy)
+
+[Selected Policy Title] = 
+IF(
+    HASONEVALUE(dim_legal_policy[policy_id]),
+    SELECTEDVALUE(dim_legal_policy[policy_title]),
+    "Chọn một chính sách cụ thể để xem chi tiết tác động"
+)
+
+[Selected Policy Summary] = 
+IF(
+    HASONEVALUE(dim_legal_policy[policy_id]),
+    SELECTEDVALUE(dim_legal_policy[core_regulation_summary]),
+    "Hiển thị toàn bộ 10 văn bản quy phạm pháp luật điều tiết thị trường"
+)
+
+
+// --------------------------------------------------------------------
+// THƯ MỤC 07: DYNAMIC TITLES & SUBTITLES (TIÊU ĐỀ ĐỘNG SLICER-AWARE)
+// Gắn vào nút fx (Field value) ở Title / Subtitle của từng Visual
+// --------------------------------------------------------------------
+
+[Dynamic Period Label] =
+VAR MinD = MIN(fact_daily_trading[trading_date])
+VAR MaxD = MAX(fact_daily_trading[trading_date])
+RETURN
+    IF(
+        NOT(ISBLANK(MinD)) && NOT(ISBLANK(MaxD)),
+        FORMAT(MinD, "MM/YYYY") & " – " & FORMAT(MaxD, "MM/YYYY"),
+        "Toàn kỳ"
+    )
+
+// --- TRANG 1: TỔNG QUAN THANH KHOẢN ---
+
+[Dynamic Banner P1] =
+" THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM (VN30) - TỔNG QUAN THANH KHOẢN (" & [Dynamic Period Label] & ")"
+
+[Dynamic Sub P1 Turnover] =
+VAR MonthlyTbl =
+    ADDCOLUMNS(
+        SUMMARIZE(fact_daily_trading, dim_date[year], dim_date[month]),
+        "@YM", dim_date[year] & "-" & FORMAT(dim_date[month], "00"),
+        "@Val", [Total Turnover (Trillion VND)]
+    )
+VAR PeakRow = TOPN(1, MonthlyTbl, [@Val], DESC)
+VAR PeakMonth = MAXX(PeakRow, [@YM])
+VAR PeakVal = MAXX(PeakRow, [@Val])
+RETURN
+    "Đỉnh " & FORMAT(PeakVal, "#,##0.00") & "T vào " & PeakMonth & " | " & DISTINCTCOUNT(fact_daily_trading[ticker]) & " mã VN30"
+
+[Dynamic Sub P1 Volume] =
+"Bình quân " & FORMAT(DIVIDE([Total Volume (Million Shares)], [Trading Days Count], 0), "#,##0.00") & " triệu CP/phiên"
+
+[Dynamic Sub P1 Daily Avg] =
+VAR DailyTbl =
+    ADDCOLUMNS(
+        VALUES(fact_daily_trading[trading_date]),
+        "@Val", [Total Turnover (Billion VND)]
+    )
+VAR MinDay = MINX(DailyTbl, [@Val])
+VAR MaxDay = MAXX(DailyTbl, [@Val])
+RETURN
+    "Biên độ: " & FORMAT(MinDay, "#,##0") & " - " & FORMAT(MaxDay, "#,##0") & " Tỷ/phiên"
+
+[Dynamic Sub P1 Days] =
+"Giai đoạn " & [Dynamic Period Label] & " (HOSE)"
+
+[Dynamic Title P1 Monthly] =
+"DIỄN BIẾN GIÁ TRỊ VÀ KHỐI LƯỢNG GIAO DỊCH (" & [Dynamic Period Label] & ")"
+
+[Dynamic Title P1 Top10] =
+VAR Top10Val =
+    CALCULATE(
+        [Total Turnover (VND)],
+        KEEPFILTERS(TOPN(10, ALLSELECTED(dim_company[ticker]), [Total Turnover (VND)], DESC))
+    )
+VAR TotalVal = CALCULATE([Total Turnover (VND)], ALLSELECTED(dim_company[ticker]))
+VAR PctShare = DIVIDE(Top10Val * 100.0, TotalVal, 0)
+RETURN
+    "TOP 10 CỔ PHIẾU HÚT THANH KHOẢN NHẤT (CHIẾM " & FORMAT(PctShare, "0.00") & "%)"
+
+// --- TRANG 2: DÒNG TIỀN KHỐI NGOẠI ---
+
+[Dynamic Banner P2] =
+"THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM (VN30) - HÀNH VI DÒNG TIỀN KHỐI NGOẠI (" & [Dynamic Period Label] & ")"
+
+[Dynamic Sub P2 Foreign Buy] =
+"Bình quân ~" & FORMAT(DIVIDE([Foreign Buy Value (Billion VND)], [Trading Days Count], 0), "#,##0.00") & " Tỷ/phiên | " & [Dynamic Period Label]
+
+[Dynamic Sub P2 Foreign Sell] =
+"Bình quân ~" & FORMAT(DIVIDE([Foreign Sell Value (Billion VND)], [Trading Days Count], 0), "#,##0.00") & " Tỷ/phiên | " & [Dynamic Period Label]
+
+[Dynamic Sub P2 Foreign Net] =
+VAR MonthlyNet =
+    ADDCOLUMNS(
+        SUMMARIZE(fact_foreign_trading, dim_date[year], dim_date[month]),
+        "@YM", dim_date[year] & "-" & FORMAT(dim_date[month], "00"),
+        "@Net", [Foreign Net Value (Billion VND)]
+    )
+VAR TotalMonths = COUNTROWS(MonthlyNet)
+VAR SellMonths = COUNTROWS(FILTER(MonthlyNet, [@Net] < 0))
+VAR TotalNet = [Foreign Net Value (Billion VND)]
+VAR MinRow = TOPN(1, MonthlyNet, [@Net], ASC)
+VAR MaxRow = TOPN(1, MonthlyNet, [@Net], DESC)
+VAR MinMonth = MAXX(MinRow, [@YM])
+VAR MinVal = MAXX(MinRow, [@Net])
+VAR MaxMonth = MAXX(MaxRow, [@YM])
+VAR MaxVal = MAXX(MaxRow, [@Net])
+RETURN
+    IF(
+        TotalNet < 0,
+        SellMonths & "/" & TotalMonths & " tháng bán ròng | Mạnh nhất " & MinMonth & " (" & FORMAT(MinVal, "#,##0") & " Tỷ)",
+        (TotalMonths - SellMonths) & "/" & TotalMonths & " tháng mua ròng | Đỉnh " & MaxMonth & " (+" & FORMAT(MaxVal, "#,##0") & " Tỷ)"
+    )
+
+[Dynamic Title P2 Cumulative] =
+"ĐỘNG THÁI DÒNG TIỀN KHỐI NGOẠI LŨY KẾ (" & [Dynamic Period Label] & ")"
+
+// --- TRANG 3: LUÂN CHUYỂN NHÓM NGÀNH ---
+
+[Dynamic Banner P3] =
+"THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM (VN30) - PHÂN HÓA & LUÂN CHUYỂN DÒNG TIỀN NGÀNH (" & [Dynamic Period Label] & ")"
+
+[Dynamic Title P3 Treemap] =
+"BẢN ĐỒ PHÂN BỔ THỊ PHẦN THANH KHOẢN " & DISTINCTCOUNT(dim_sector[sector_id]) & " NHÓM NGÀNH ICB (" & [Dynamic Period Label] & ")"
+
+[Dynamic Title P3 Rotation] =
+"LUÂN CHUYỂN TỶ TRỌNG THANH KHOẢN THEO QUÝ (SECTOR ROTATION " & [Dynamic Period Label] & ")"
+
+// --- TRANG 4: ĐỊNH GIÁ & KỸ THUẬT ---
+
+[Dynamic Banner P4] =
+"THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM (VN30) - MA TRẬN ĐỊNH GIÁ & ĐỘNG LỰC KỸ THUẬT (" & [Dynamic Period Label] & ")"
+
+[Dynamic Title P4 Valuation] =
+"MA TRẬN TỨ PHÂN VỊ P/E VS ROE (TÌM KIẾM VALUE CHAMPIONS " & [Selected Quarter] & "/" & [Selected Fiscal Year] & ")"
+
+[Dynamic Title P4 SMA20] =
+"ĐỘ LỆCH GIÁ SO VỚI SMA20 PHIÊN " & FORMAT(MAX(fact_daily_trading[trading_date]), "DD/MM/YYYY")
+
+[Dynamic Title P4 Velocity] =
+"VẬN TỐC VÒNG QUAY CỔ PHIẾU (" & [Dynamic Period Label] & ")"
+
+// --- CALLOUT PHÁP LÝ ĐỘNG THEO NGÀNH (TRANG 2, 3, 4) ---
+
+[Dynamic Callout P2 Policy] =
+VAR SelectedSector = SELECTEDVALUE(dim_sector[sector_name_vn], "ALL")
+VAR NetVal = [Foreign Net Value (Billion VND)]
+VAR NetLabel = IF(NetVal < 0, "bán ròng " & FORMAT(NetVal, "#,##0") & " tỷ", "mua ròng +" & FORMAT(NetVal, "#,##0") & " tỷ")
+VAR LawText =
+    SWITCH(
+        SelectedSector,
+        "Ngân hàng", "NĐ 155/2020/NĐ-CP (trần Room ngoại 30% tại NHTM) & TT 68/2024/TT-BTC (Non-prefunding)",
+        "Bất động sản", "NĐ 155/2020/NĐ-CP (trần sở hữu ngoại 49%–50%) & Luật Đất đai 31/2024/QH15",
+        "Bất động sản KCN", "Luật Đất đai 31/2024/QH15 & chính sách ưu đãi thu hút dòng vốn FDI vào hạ tầng KCN",
+        "Dịch vụ chứng khoán", "TT 68/2024/TT-BTC (bỏ ký quỹ 100% NĐTNN) & QĐ 1726/QĐ-TTg (lộ trình nâng hạng FTSE)",
+        "Bán lẻ & Tiêu dùng", "NĐ 155/2020/NĐ-CP (trần Room ngoại 49% ngành bán lẻ có điều kiện) & NĐ 72/2024/NĐ-CP",
+        "Thực phẩm & Đồ uống", "NĐ 155/2020/NĐ-CP (nhóm mở room ngoại cao tới 100% tại VNM/SAB) & NĐ 72/2024/NĐ-CP",
+        "Thép & Tài nguyên", "NĐ 155/2020/NĐ-CP (room ngoại rộng) & chính sách phòng vệ thương mại thuế chống bán phá giá thép",
+        "Công nghệ thông tin", "NĐ 155/2020/NĐ-CP (trần Room ngoại 49% thường xuyên kín tại FPT) & TT 68/2024/TT-BTC",
+        "Dầu khí & Năng lượng", "NĐ 155/2020/NĐ-CP (ngành năng lượng trọng yếu, Nhà nước chi phối) & Quy hoạch Điện VIII",
+        "TT 68/2024/TT-BTC (Non-prefunding NĐTNN) & QĐ 1726/QĐ-TTg (nâng hạng thị trường FTSE Russell)"
+    )
+VAR ScopeLabel = IF(SelectedSector = "ALL", "toàn rổ", "ngành " & SelectedSector)
+RETURN
+    "⚖️ PHÁP LÝ DÒNG VỐN NGOẠI (" & UPPER(ScopeLabel) & "): " & LawText & " | Thực tế kỳ " & [Dynamic Period Label] & ": khối ngoại " & NetLabel & "."
+
+[Dynamic Callout P3 Policy] =
+VAR SelectedSector = SELECTEDVALUE(dim_sector[sector_name_vn], "ALL")
+VAR LawText =
+    SWITCH(
+        SelectedSector,
+        "Ngân hàng", "Luật Các TCTD 2024 (siết sở hữu chéo, an toàn vốn CAR), TT 02/2023/TT-NHNN (giữ nguyên nhóm nợ) & Chỉ thị 01/CT-NHNN (room tín dụng 15%).",
+        "Bất động sản", "Luật Đất đai 31/2024/QH15, Luật Nhà ở & Luật Kinh doanh BĐS — tháo gỡ định giá đất, pháp lý dự án và nguồn cung nhà ở.",
+        "Bất động sản KCN", "Luật Đất đai 31/2024/QH15 & NĐ 35/2022/NĐ-CP — rút ngắn thủ tục giao đất KCN, đón dòng vốn dịch chuyển chuỗi cung ứng FDI.",
+        "Dịch vụ chứng khoán", "TT 68/2024/TT-BTC (Non-prefunding NĐTNN), QĐ 1726/QĐ-TTg (nâng hạng FTSE) & lộ trình vận hành hệ thống giao dịch KRX.",
+        "Bán lẻ & Tiêu dùng", "Nghị định 72/2024/NĐ-CP — giảm 2% thuế VAT kích cầu tiêu dùng nội địa, hỗ trợ trực tiếp doanh thu nhóm MWG, FRT, PNJ.",
+        "Thực phẩm & Đồ uống", "Nghị định 72/2024/NĐ-CP (giảm 2% thuế VAT) & lộ trình điều chỉnh thuế TTĐB đồ uống tác động trực tiếp biên lợi nhuận VNM, MSN, SAB.",
+        "Thép & Tài nguyên", "Luật Đất đai 31/2024/QH15 (thúc đẩy xây dựng/đầu tư công) & chính sách điều tra chống bán phá giá thép HRC nhập khẩu.",
+        "Công nghệ thông tin", "Nghị quyết 57-NQ/TW & Chiến lược Chuyển đổi số Quốc gia — ưu đãi thuế TNDN cho doanh nghiệp phần mềm, bán dẫn và hạ tầng AI.",
+        "Dầu khí & Năng lượng", "Luật Dầu khí 2022, Quy hoạch Điện VIII & cơ chế điều hành giá xăng dầu theo NĐ 80/2023/NĐ-CP.",
+        "Luật Các TCTD 2024 (Ngân hàng) | Luật Đất đai 31/2024/QH15 (BĐS & Thép) | NĐ 72/2024/NĐ-CP (Bán lẻ & Tiêu dùng) | TT 68/2024/TT-BTC (Chứng khoán)."
+    )
+VAR Prefix = IF(SelectedSector = "ALL", "⚖️ BỐI CẢNH PHÁP LÝ ĐIỀU TIẾT DÒNG TIỀN NGÀNH: ", "⚖️ PHÁP LÝ NGÀNH " & UPPER(SelectedSector) & " (" & FORMAT([Turnover Contribution (%)], "0.00") & "% thanh khoản): ")
+RETURN
+    Prefix & LawText
+
+[Dynamic Callout P4 Policy] =
+VAR SelectedSector = SELECTEDVALUE(dim_sector[sector_name_vn], "ALL")
+VAR LawText =
+    SWITCH(
+        SelectedSector,
+        "Ngân hàng", "TT 96/2020/TT-BTC (BCTC quý) & TT 02/2023/TT-NHNN (tác động trực tiếp trích lập dự phòng nợ xấu và bảo toàn ROE).",
+        "Bất động sản", "TT 96/2020/TT-BTC (minh bạch doanh thu bàn giao/trái phiếu) & NĐ 155/2020/NĐ-CP (giám sát biến động giá cổ phiếu BĐS).",
+        "Bất động sản KCN", "TT 96/2020/TT-BTC (chuẩn mực ghi nhận doanh thu cho thuê đất 1 lần vs phân bổ) & Luật Chứng khoán 54/2019/QH14.",
+        "Dịch vụ chứng khoán", "TT 120/2020/TT-BTC (biên độ HOSE ±7%, tỷ lệ ký quỹ margin tối đa 50%) & TT 96/2020/TT-BTC (báo cáo danh mục tự doanh).",
+        "Bán lẻ & Tiêu dùng", "TT 96/2020/TT-BTC (chu kỳ công bố BCTC quý 20–30 ngày) & NĐ 72/2024/NĐ-CP (tác động biên lợi nhuận ròng).",
+        "Thực phẩm & Đồ uống", "TT 96/2020/TT-BTC (minh bạch KQKD quý) & NĐ 155/2020/NĐ-CP (quản trị cổ đông lớn và chính sách cổ tức tiền mặt).",
+        "Thép & Tài nguyên", "TT 96/2020/TT-BTC (giám sát trích lập hàng tồn kho theo chu kỳ giá HRC) & TT 120/2020/TT-BTC (biên độ ±7% HOSE).",
+        "Công nghệ thông tin", "TT 96/2020/TT-BTC (minh bạch tăng trưởng doanh thu xuất khẩu phần mềm) & Luật Chứng khoán 54/2019/QH14.",
+        "Dầu khí & Năng lượng", "TT 96/2020/TT-BTC (công bố tác động biến động giá dầu Brent & tỷ giá) & NĐ 155/2020/NĐ-CP.",
+        "NĐ 155/2020/NĐ-CP, TT 120/2020/TT-BTC (±7% HOSE) & TT 96/2020/TT-BTC — Giám sát biến động dị thường (> 2σ Z-Score) và minh bạch BCTC."
+    )
+VAR StatText = " | Định giá " & [Selected Quarter] & "/" & [Selected Fiscal Year] & ": P/E TB " & FORMAT([Average P/E Ratio], "0.00") & "x, ROE TB " & FORMAT([Average ROE (%)], "0.00") & "%."
+VAR Prefix = IF(SelectedSector = "ALL", "⚖️ KIỂM SOÁT RỦI RO & ĐỊNH GIÁ: ", "⚖️ QUẢN TRỊ RỦI RO NGÀNH " & UPPER(SelectedSector) & ": ")
+RETURN
+    Prefix & LawText & StatText
+
+

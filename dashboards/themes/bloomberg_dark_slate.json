@@ -1,0 +1,44 @@
+{
+  "name": "Vietnam Equity Intelligence - Slate & Emerald",
+  "dataColors": [
+    "#0F4C81",
+    "#00A86B",
+    "#D9381E",
+    "#F4B400",
+    "#6C757D",
+    "#20B2AA",
+    "#4B0082",
+    "#E67E22"
+  ],
+  "background": "#F8F9FA",
+  "foreground": "#1E293B",
+  "tableAccent": "#0F4C81",
+  "visualStyles": {
+    "*": {
+      "*": {
+        "title": [
+          {
+            "show": true,
+            "fontColor": { "solid": { "color": "#0F172A" } },
+            "fontSize": 12,
+            "fontFamily": "Segoe UI Semibold"
+          }
+        ],
+        "background": [
+          {
+            "show": true,
+            "color": { "solid": { "color": "#FFFFFF" } },
+            "transparency": 0
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": { "solid": { "color": "#E2E8F0" } },
+            "radius": 4
+          }
+        ]
+      }
+    }
+  }
+}

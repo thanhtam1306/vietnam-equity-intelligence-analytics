@@ -1,0 +1,31 @@
+﻿ticker,company_name,exchange,sector_id,listed_shares_million,market_cap_tier,founding_year
+VCB,NHTMCP Ngoại Thương Việt Nam (Vietcombank),HOSE,SEC_BANK,8355.68,Large Cap,1963
+TCB,NHTMCP Kỹ Thương Việt Nam (Techcombank),HOSE,SEC_BANK,10629.36,Large Cap,1993
+MBB,NHTMCP Quân Đội (MBBank),HOSE,SEC_BANK,10068.75,Large Cap,1994
+BID,NHTMCP Đầu tư và Phát triển Việt Nam (BIDV),HOSE,SEC_BANK,7778.23,Large Cap,1957
+CTG,NHTMCP Công Thương Việt Nam (VietinBank),HOSE,SEC_BANK,7766.94,Large Cap,1988
+ACB,NHTMCP Á Châu (ACB),HOSE,SEC_BANK,5804.42,Large Cap,1993
+VPB,NHTMCP Việt Nam Thịnh Vượng (VPBank),HOSE,SEC_BANK,10000.0,Large Cap,1993
+HDB,NHTMCP Phát triển TP.HCM (HDBank),HOSE,SEC_BANK,6506.86,Large Cap,1990
+STB,NHTMCP Sài Gòn Thương Tín (Sacombank),HOSE,SEC_BANK,1885.22,Large Cap,1991
+FPT,CTCP FPT,HOSE,SEC_TECH,1885.73,Large Cap,1988
+HPG,CTCP Tập đoàn Hòa Phát,HOSE,SEC_STEEL,8442.96,Large Cap,1992
+HSG,CTCP Tập đoàn Hoa Sen,HOSE,SEC_STEEL,807.26,Mid Cap,2001
+NKG,CTCP Thép Nam Kim,HOSE,SEC_STEEL,492.32,Mid Cap,2002
+VHM,CTCP Vinhomes,HOSE,SEC_RE,8214.82,Large Cap,2008
+VIC,Tập đoàn VINGROUP,HOSE,SEC_RE,7762.19,Large Cap,1993
+VRE,CTCP Vincom Retail,HOSE,SEC_RE,2272.32,Large Cap,2012
+KDH,CTCP Đầu tư & Kinh doanh Nhà Khang Điền,HOSE,SEC_RE,1245.3,Mid Cap,2001
+MWG,CTCP Đầu tư Thế Giới Di Động,HOSE,SEC_RETAIL,1475.69,Large Cap,2004
+FRT,CTCP Bán lẻ Kỹ thuật số FPT (FPT Retail),HOSE,SEC_RETAIL,178.82,Mid Cap,2012
+PNJ,CTCP Vàng bạc Đá quý Phú Nhuận,HOSE,SEC_RETAIL,511.72,Large Cap,1988
+MSN,CTCP Tập đoàn Masan,HOSE,SEC_FOOD,1460.37,Large Cap,2004
+VNM,CTCP Sữa Việt Nam (Vinamilk),HOSE,SEC_FOOD,2089.96,Large Cap,1976
+SAB,Tổng CTCP Bia - Rượu - Nước giải khát Sài Gòn (Sabeco),HOSE,SEC_FOOD,1282.56,Large Cap,1875
+GAS,Tổng Công ty Khí Việt Nam (PV GAS),HOSE,SEC_ENERGY,2412.95,Large Cap,1990
+PLX,Tập đoàn Xăng Dầu Việt Nam (Petrolimex),HOSE,SEC_ENERGY,1293.88,Large Cap,1956
+PVD,Tổng CTCP Khoan & Dịch vụ Khoan Dầu khí,HOSE,SEC_ENERGY,927.74,Mid Cap,2001
+SSI,CTCP Chứng khoán SSI,HOSE,SEC_SEC,3000.5,Large Cap,1999
+VND,CTCP Chứng khoán VNDIRECT,HOSE,SEC_SEC,1522.3,Large Cap,2006
+VCI,CTCP Chứng khoán Vietcap,HOSE,SEC_SEC,1152.23,Mid Cap,2007
+BCM,Tổng CT Đầu tư & Phát triển Công nghiệp (Becamex),HOSE,SEC_IND_RE,1035.0,Large Cap,1976

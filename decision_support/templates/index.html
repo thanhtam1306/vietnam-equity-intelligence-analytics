@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VN30 Analytics — Phân tích Dòng tiền & Định giá</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261204a" />
+  <script src="{{ url_for('static', filename='vendor/echarts.min.js') }}"></script>
+</head>
+<body>
+  <!-- 1. TOP NAVIGATION BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" id="btnBrandReset" class="brand brand-btn" title="Đặt lại trang mặc định (vẫn giữ hội thoại đang hỏi)">
+        <span class="brand-mark"></span>
+        <span class="brand-name">VN30 Analytics</span>
+      </button>
+      <nav class="main-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="research" role="tab">Tra cứu dữ liệu</button>
+        <button class="tab-btn" data-tab="simulator" role="tab">Thử nghiệm tỷ trọng danh mục</button>
+        <button class="tab-btn" data-tab="policies" role="tab">Quy định &amp; Văn bản</button>
+      </nav>
+    </div>
+    <div class="topbar-right-wrap">
+      <div class="topbar-right" id="headerMeta">
+        Đang tải dữ liệu kho VN30...
+      </div>
+      <button type="button" id="btnThemeToggle" class="theme-toggle" title="Chuyển chế độ Sáng / Tối">
+        <span id="themeIcon">☾</span>
+        <span id="themeLabel">Tối</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 2. COMPACT CONTEXT FILTER STRIP -->
+  <section class="filter-bar" id="filterBar">
+    <div class="filter-controls">
+      <span class="filter-label">Phạm vi lọc:</span>
+      <select id="filterQuarter" class="filter-select" aria-label="Lọc theo quý">
+        <option value="">Kỳ: Tất cả</option>
+      </select>
+      <select id="filterSector" class="filter-select" aria-label="Lọc theo nhóm ngành">
+        <option value="">Ngành: Tất cả</option>
+      </select>
+      <select id="filterTier" class="filter-select" aria-label="Lọc theo phân khúc vốn hóa">
+        <option value="">Vốn hóa: Tất cả</option>
+      </select>
+      <select id="filterTicker" class="filter-select" aria-label="Lọc theo mã cổ phiếu">
+        <option value="">Mã CP: Tất cả</option>
+      </select>
+    </div>
+    <div class="filter-status" id="latestDateLabel">Phiên chốt gần nhất: —</div>
+  </section>
+
+  <!-- 3. MAIN WORKSPACE -->
+  <main class="workspace">
+    <!-- TAB 1: TRA CỨU DỮ LIỆU -->
+    <div class="tab-panel active" id="panel-research">
+      <!-- Unified 4-Column KPI Strip -->
+      <section class="kpi-strip" aria-label="Chỉ số tổng quan">
+        <div class="kpi-cell">
+          <div class="kpi-label" id="kpiLabel1">Tổng GTGD</div>
+          <div class="kpi-value" id="kpiVal1">—</div>
+          <div class="kpi-sub" id="kpiSub1">—</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Khối ngoại mua / bán ròng</div>
+          <div class="kpi-value" id="kpiVal2">—</div>
+          <div class="kpi-sub" id="kpiSub2">—</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Trung vị P/E &amp; ROE</div>
+          <div class="kpi-value" id="kpiVal3">—</div>
+          <div class="kpi-sub" id="kpiSub3">—</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Vị thế giá vs SMA20</div>
+          <div class="kpi-value" id="kpiVal4">—</div>
+          <div class="kpi-sub" id="kpiSub4">—</div>
+        </div>
+      </section>
+
+      <!-- Compact 1-Line Quick Views Bar -->
+      <section class="quick-views-bar">
+        <div class="suggestions-row">
+          <div class="suggestions-links">
+            <span class="sug-prefix">Xem nhanh:</span>
+            <button type="button" class="sug-link" data-q="Top 10 mã dẫn đầu thanh khoản VN30?">Top 10 thanh khoản</button>
+            <span class="dot">·</span>
+            <button type="button" class="sug-link" data-q="Top 5 mã khối ngoại bán ròng mạnh nhất và tác động của Thông tư 68/2024?">Khối ngoại mua/bán ròng</button>
+            <span class="dot">·</span>
+            <button type="button" class="sug-link" data-q="Xu hướng mua bán ròng khối ngoại theo tháng?">Khối ngoại theo tháng</button>
+            <span class="dot">·</span>
+            <button type="button" class="sug-link" data-q="Ma trận định giá P/E và ROE hiện tại gồm những mã nào rẻ?">Nhóm P/E thấp, ROE cao</button>
+            <span class="dot">·</span>
+            <button type="button" class="sug-link" data-q="Vị thế giá đóng cửa so với đường SMA20 phiên chốt mới nhất?">Vị thế SMA20</button>
+            <span class="dot">·</span>
+            <button type="button" class="sug-link" data-q="Thanh khoản và dòng tiền theo nhóm ngành ICB?">Dòng tiền theo ngành</button>
+            <span class="dot">·</span>
+            <button type="button" class="sug-link" data-q="Hiệu ứng giao dịch theo ngày trong tuần?">Theo ngày trong tuần</button>
+            <span class="dot">·</span>
+            <button type="button" class="sug-link" data-q="So sánh VCB, BID và TCB?">So sánh VCB, BID, TCB</button>
+            <span class="dot">·</span>
+            <button type="button" class="sug-link" data-q="Tổng quan các trang Power BI Dashboard và công thức DAX chính?">Hướng dẫn Power BI &amp; DAX</button>
+          </div>
+          <div class="query-meta" id="queryMeta">Phản hồi: —</div>
+        </div>
+      </section>
+
+      <!-- Primary Split: Chart (58%) + Table (42%) -->
+      <section class="split-grid">
+        <div class="panel chart-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" id="chartTitle">Biểu đồ phân tích</h2>
+              <div class="panel-subtitle" id="chartSubtitle"></div>
+            </div>
+            <span class="panel-unit" id="chartUnit"></span>
+          </div>
+          <div id="mainChart" class="chart-canvas"></div>
+        </div>
+
+        <div class="panel table-panel">
+          <div class="panel-header">
+            <h2 class="panel-title" id="tableTitle">Chi tiết theo mã</h2>
+            <button type="button" id="btnExportCsv" class="link-btn">Tải CSV</button>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="resultTable">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Analyst Summary Note (3 concise bullets, left Navy accent) -->
+      <section class="note-panel" id="summaryNotePanel">
+        <div class="note-header">
+          <h3 class="note-title" id="noteTitle">Tóm tắt nhận định</h3>
+          <div class="note-refs" id="noteRefs"></div>
+        </div>
+        <ul class="note-list" id="noteBullets"></ul>
+      </section>
+
+      <!-- Subtle Collapsible SQL Viewer -->
+      <section class="sql-bar">
+        <div class="sql-bar-head">
+          <button type="button" id="btnToggleSql" class="sql-toggle">
+            <span id="sqlArrow">▸</span>
+            <span id="sqlToggleLabel">Xem truy vấn SQL:</span>
+            <code id="sqlPreview" class="sql-preview">SELECT ...</code>
+          </button>
+          <button type="button" id="btnCopySql" class="link-btn">Sao chép SQL</button>
+        </div>
+        <pre id="sqlFull" class="sql-full hidden"></pre>
+      </section>
+    </div>
+
+    <!-- TAB 2: THỬ NGHIỆM TỶ TRỌNG DANH MỤC (WHAT-IF) -->
+    <div class="tab-panel" id="panel-simulator">
+      <div class="sim-layout">
+        <div class="panel sim-controls-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Thiết lập tỷ trọng danh mục</h2>
+              <div class="panel-subtitle">Điều chỉnh tỷ trọng 4 nhóm tài sản (tự động chuẩn hóa về 100%)</div>
+            </div>
+            <button type="button" id="btnResetSim" class="link-btn">Mặc định (45/25/10/20)</button>
+          </div>
+
+          <div class="sim-field">
+            <label for="simCapital">Quy mô vốn dự kiến (tỷ VND)</label>
+            <input type="number" id="simCapital" class="num-input" value="100" min="1" max="100000" step="10" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-row">
+              <div class="slider-head"><span>Nhóm Ngân hàng lõi</span><strong id="lblBank">45%</strong></div>
+              <input type="range" id="slBank" min="0" max="100" value="45" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>P/E thấp, ROE cao (ngoài NH)</span><strong id="lblValue">25%</strong></div>
+              <input type="range" id="slValue" min="0" max="100" value="25" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Tăng trưởng &amp; Tiêu dùng</span><strong id="lblGrowth">10%</strong></div>
+              <input type="range" id="slGrowth" min="0" max="100" value="10" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Tiền mặt &amp; Dự phòng</span><strong id="lblCash">20%</strong></div>
+              <input type="range" id="slCash" min="0" max="100" value="20" />
+            </div>
+          </div>
+
+          <div id="simDonutChart" class="sim-chart"></div>
+        </div>
+
+        <div class="sim-results-col">
+          <div class="kpi-strip sim-kpis sim-kpis-4">
+            <div class="kpi-cell">
+              <div class="kpi-label">Tỷ trọng cổ phiếu / Tiền mặt</div>
+              <div class="kpi-value" id="simEqCash">—</div>
+              <div class="kpi-sub">Phân bổ sau chuẩn hóa 100%</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-label">P/E gia quyền &amp; ROE</div>
+              <div class="kpi-value" id="simPortPe">—</div>
+              <div class="kpi-sub" id="simPortRoeSub">Tính từ kỳ BCTC mới nhất</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-label">Lợi suất Backtest (246 phiên)</div>
+              <div class="kpi-value" id="simBacktestRet">—</div>
+              <div class="kpi-sub" id="simBacktestSub">So với VN30 Equal-Weight</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-label">Max Drawdown &amp; Biến động</div>
+              <div class="kpi-value" id="simMaxDd">—</div>
+              <div class="kpi-sub" id="simVolSub">Độ biến động năm hóa &amp; Sharpe</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Tăng trưởng NAV thực chứng (246 phiên gần nhất)</h2>
+                <div class="panel-subtitle">So sánh giá trị tài sản ròng (tỷ VND) của danh mục theo tỷ trọng đang chọn với VN30 Equal-Weight</div>
+              </div>
+              <span class="panel-unit">Đơn vị: tỷ VND</span>
+            </div>
+            <div id="simNavChart" class="sim-nav-chart"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Chi tiết phân bổ 4 nhóm tài sản</h2>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="simGroupsTable">
+                <thead>
+                  <tr>
+                    <th>Nhóm tài sản</th>
+                    <th class="num">Tỷ trọng (%)</th>
+                    <th class="num">Vốn (tỷ)</th>
+                    <th class="num">P/E TB</th>
+                    <th class="num">ROE TB (%)</th>
+                    <th>Mã đại diện</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Ước tính 3 kịch bản thị trường (12 tháng)</h2>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="simScenariosTable">
+                <thead>
+                  <tr>
+                    <th>Kịch bản</th>
+                    <th>Giả định bối cảnh</th>
+                    <th class="num">Lợi suất ước tính</th>
+                    <th class="num">Mức sụt giảm tối đa</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: QUY ĐỊNH & VĂN BẢN PHÁP LÝ -->
+    <div class="tab-panel" id="panel-policies">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Danh mục quy định &amp; văn bản pháp lý thị trường vốn</h2>
+          </div>
+          <input type="text" id="policySearch" class="policy-search" placeholder="Tìm theo số văn bản hoặc nội dung..." />
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="policyTable">
+            <thead>
+              <tr>
+                <th>Số văn bản</th>
+                <th>Cơ quan ban hành</th>
+                <th>Hiệu lực</th>
+                <th>Lĩnh vực</th>
+                <th>Tên văn bản &amp; Nội dung chính</th>
+                <th class="num">Dữ liệu tác động</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- FLOATING CORNER CHAT BUTTON & DRAWER -->
+  <button type="button" id="chatFab" class="chat-fab" aria-label="Mở khung hỏi đáp dữ liệu VN30">
+    <span class="chat-fab-dot"></span>
+    <span>Hỏi dữ liệu VN30</span>
+    <span id="chatCountBadge" class="chat-count-badge hidden">0</span>
+  </button>
+
+  <aside id="chatDrawer" class="chat-drawer hidden" aria-label="Hội thoại tra cứu dữ liệu VN30">
+    <div class="chat-header">
+      <div class="chat-title">Tra cứu dữ liệu VN30</div>
+      <button type="button" id="btnCloseChat" class="chat-close-btn" title="Thu gọn khung hỏi đáp">✕</button>
+    </div>
+
+    <div id="chatMessages" class="chat-messages">
+      <div class="chat-empty" id="chatEmpty">
+        Nhập câu hỏi về thanh khoản, khối ngoại, định giá P/E – ROE, so sánh nhiều mã hoặc hỏi về cấu trúc &amp; công thức DAX của Power BI (VD: <em>Công thức DAX của Tornado Trang 2?</em>).
+      </div>
+    </div>
+
+    <form id="chatForm" class="chat-form">
+      <input
+        type="text"
+        id="chatInput"
+        class="chat-input"
+        placeholder="Nhập câu hỏi về VN30 hoặc Power BI / DAX..."
+        autocomplete="off"
+      />
+      <button type="submit" id="btnSendChat" class="btn-primary chat-send-btn">Gửi</button>
+    </form>
+  </aside>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=20261204a"></script>
+</body>
+</html>

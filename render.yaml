@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: vietnam-equity-intelligence-dss
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn decision_support.app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DB_BACKEND
+        value: duckdb
+      - key: DUCKDB_PATH
+        value: warehouse/vietnam_equity.duckdb
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_API_KEY
+        sync: false

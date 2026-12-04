@@ -1,0 +1,17 @@
+# Environment & Secrets
+.env
+.env.local
+*.env
+
+# Python & Pytest
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Scratch & Temp backups
+scratch/
+*.log
+.DS_Store
+Thumbs.db

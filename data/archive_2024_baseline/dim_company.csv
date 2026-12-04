@@ -1,0 +1,31 @@
+﻿ticker,company_name,exchange,sector_id,listed_shares_million,market_cap_tier,founding_year
+VCB,NHTMCP Ngoại Thương Việt Nam (Vietcombank),HOSE,SEC_BANK,5589,Large Cap,1963
+TCB,NHTMCP Kỹ Thương Việt Nam (Techcombank),HOSE,SEC_BANK,7045,Large Cap,1993
+MBB,NHTMCP Quân Đội (MBBank),HOSE,SEC_BANK,5287,Large Cap,1994
+BID,NHTMCP Đầu tư và Phát triển Việt Nam (BIDV),HOSE,SEC_BANK,5700,Large Cap,1957
+CTG,NHTMCP Công Thương Việt Nam (VietinBank),HOSE,SEC_BANK,5369,Large Cap,1988
+ACB,NHTMCP Á Châu (ACB),HOSE,SEC_BANK,4466,Large Cap,1993
+VPB,NHTMCP Việt Nam Thịnh Vượng (VPBank),HOSE,SEC_BANK,7933,Large Cap,1993
+HDB,NHTMCP Phát triển TP.HCM (HDBank),HOSE,SEC_BANK,2907,Large Cap,1990
+STB,NHTMCP Sài Gòn Thương Tín (Sacombank),HOSE,SEC_BANK,1885,Large Cap,1991
+FPT,CTCP FPT,HOSE,SEC_TECH,1460,Large Cap,1988
+HPG,CTCP Tập đoàn Hòa Phát,HOSE,SEC_STEEL,6396,Large Cap,1992
+HSG,CTCP Tập đoàn Hoa Sen,HOSE,SEC_STEEL,616,Mid Cap,2001
+NKG,CTCP Thép Nam Kim,HOSE,SEC_STEEL,263,Mid Cap,2002
+VHM,CTCP Vinhomes,HOSE,SEC_RE,4354,Large Cap,2008
+VIC,Tập đoàn VINGROUP,HOSE,SEC_RE,3823,Large Cap,1993
+VRE,CTCP Vincom Retail,HOSE,SEC_RE,2272,Large Cap,2012
+KDH,CTCP Đầu tư & Kinh doanh Nhà Khang Điền,HOSE,SEC_RE,803,Mid Cap,2001
+MWG,CTCP Đầu tư Thế Giới Di Động,HOSE,SEC_RETAIL,1462,Large Cap,2004
+FRT,CTCP Bán lẻ Kỹ thuật số FPT (FPT Retail),HOSE,SEC_RETAIL,136,Mid Cap,2012
+PNJ,CTCP Vàng bạc Đá quý Phú Nhuận,HOSE,SEC_RETAIL,338,Large Cap,1988
+MSN,CTCP Tập đoàn Masan,HOSE,SEC_FOOD,1431,Large Cap,2004
+VNM,CTCP Sữa Việt Nam (Vinamilk),HOSE,SEC_FOOD,2089,Large Cap,1976
+SAB,Tổng CTCP Bia - Rượu - Nước giải khát Sài Gòn (Sabeco),HOSE,SEC_FOOD,1282,Large Cap,1875
+GAS,Tổng Công ty Khí Việt Nam (PV GAS),HOSE,SEC_ENERGY,2296,Large Cap,1990
+PLX,Tập đoàn Xăng Dầu Việt Nam (Petrolimex),HOSE,SEC_ENERGY,1293,Large Cap,1956
+PVD,Tổng CTCP Khoan & Dịch vụ Khoan Dầu khí,HOSE,SEC_ENERGY,556,Mid Cap,2001
+SSI,CTCP Chứng khoán SSI,HOSE,SEC_SEC,1511,Large Cap,1999
+VND,CTCP Chứng khoán VNDIRECT,HOSE,SEC_SEC,1522,Large Cap,2006
+VCI,CTCP Chứng khoán Vietcap,HOSE,SEC_SEC,441,Mid Cap,2007
+BCM,Tổng CT Đầu tư & Phát triển Công nghiệp (Becamex),HOSE,SEC_IND_RE,1035,Large Cap,1976
