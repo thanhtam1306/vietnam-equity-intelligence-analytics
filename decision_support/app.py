@@ -35,9 +35,9 @@ app.jinja_env.auto_reload = True
 
 @app.after_request
 def allow_powerbi_iframe(response):
-    """Cho phép nhúng ứng dụng vào iframe của Power BI Desktop / Service."""
+    """Cho phép nhúng ứng dụng vào iframe của Power BI Desktop (ms-pbi://) và Power BI Service."""
     response.headers.pop("X-Frame-Options", None)
-    response.headers["Content-Security-Policy"] = "frame-ancestors *"
+    response.headers.pop("Content-Security-Policy", None)
     return response
 
 

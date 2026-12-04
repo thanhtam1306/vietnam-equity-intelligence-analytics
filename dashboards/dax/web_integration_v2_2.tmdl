@@ -39,15 +39,10 @@ createOrReplace
 
 		measure 'DSS Embed HTML' =
 				VAR DeepUrl = [DSS Deep-Link URL]
-				VAR Sep = IF(CONTAINSSTRING(DeepUrl, "?"), "&", "?")
+				VAR Sep = IF(FIND("?", DeepUrl, 1, 0) > 0, "&", "?")
 				VAR EmbedUrl = DeepUrl & Sep & "embed=1&theme=light&page=tro_ly_web"
 				RETURN
-				    "<div style='width:100%;height:100vh;margin:0;padding:0;overflow:hidden;background:#F4F6F8;'>"
-				    & "<iframe src='" & EmbedUrl & "' "
-				    & "style='width:100%;height:100%;border:none;display:block;' "
-				    & "allow='clipboard-write' "
-				    & "title='VN30 Analytics Decision Support'></iframe>"
-				    & "</div>"
+				    "<iframe src='" & EmbedUrl & "' style='width:100%;height:620px;border:none;display:block;'></iframe>"
 			displayFolder: 10. Web DSS Integration
 
 		measure 'DSS Sync Context Label' =

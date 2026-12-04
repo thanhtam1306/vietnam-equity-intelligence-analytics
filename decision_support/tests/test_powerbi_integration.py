@@ -50,7 +50,7 @@ def test_flask_allows_iframe_and_syncs_url_filters():
     r_home = client.get("/?embed=1&quarter=2025-Q4&sector=Ng%C3%A2n%20h%C3%A0ng")
     assert r_home.status_code == 200
     assert "X-Frame-Options" not in r_home.headers
-    assert "frame-ancestors *" in r_home.headers.get("Content-Security-Policy", "")
+    assert "Content-Security-Policy" not in r_home.headers
 
     r_init = client.get("/api/init?quarter=2025-Q4&ticker=VCB&page=chi_tiet_cp")
     assert r_init.status_code == 200
