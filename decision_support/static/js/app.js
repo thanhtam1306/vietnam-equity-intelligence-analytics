@@ -1240,7 +1240,13 @@ function exportCurrentCsv() {
 // --- BOOTSTRAP ---
 async function initApp() {
   const urlParams = new URLSearchParams(window.location.search);
-  state.embedMode = urlParams.get("embed") === "1" || urlParams.get("embed") === "true";
+  let isInIframe = false;
+  try {
+    isInIframe = window.self !== window.top;
+  } catch (_) {
+    isInIframe = true;
+  }
+  state.embedMode = urlParams.get("embed") === "1" || urlParams.get("embed") === "true" || isInIframe;
   state.activePage = (urlParams.get("page") || "").trim() || null;
   if (state.embedMode) {
     document.body.classList.add("embed-mode");

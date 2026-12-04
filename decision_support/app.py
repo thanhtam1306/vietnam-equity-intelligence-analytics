@@ -110,7 +110,8 @@ def _extract_filters(payload: Optional[Dict[str, Any]]) -> Dict[str, Optional[st
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    embed_mode = (request.args.get("embed") or "").strip().lower() in ("1", "true")
+    return render_template("index.html", embed_mode=embed_mode)
 
 
 @app.route("/api/health", methods=["GET"])

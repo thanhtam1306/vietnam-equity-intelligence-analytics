@@ -7,10 +7,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261204d" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261204e" />
   <script src="{{ url_for('static', filename='vendor/echarts.min.js') }}"></script>
 </head>
-<body>
+<body class="{{ 'embed-mode' if embed_mode else '' }}">
   <!-- 1. TOP NAVIGATION BAR -->
   <header class="topbar">
     <div class="topbar-left">
@@ -339,6 +339,6 @@
     </div>
   </aside>
 
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=20261204f"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=20261204g"></script>
 </body>
 </html>
