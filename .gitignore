@@ -1,7 +1,19 @@
-# Environment & Secrets
+# Environment & Secrets (NEVER commit real keys/passwords)
 .env
-.env.local
+.env.*
+!.env.example
 *.env
+
+# Private / Internal AI Agent Config & Logs (Local only)
+.agents/
+GEMINI.md
+
+# Local Runtime Databases & Caches
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
 
 # Python & Pytest
 __pycache__/
@@ -9,9 +21,15 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+.ipynb_checkpoints/
 
-# Scratch & Temp backups
+# Scratch, Backups & Temp files
 scratch/
+*.bak
+*_backup*.pbix
 *.log
+
+# OS Metadata
 .DS_Store
 Thumbs.db
+desktop.ini

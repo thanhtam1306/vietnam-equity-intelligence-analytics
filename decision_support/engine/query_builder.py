@@ -134,11 +134,19 @@ def build_scoped_kpi_sql(filters: Optional[Dict[str, Optional[str]]] = None) -> 
     LIMIT 1
     """
 
+    where_no_quarter = _build_where_clauses(
+        quarter=None,
+        sector=f.get("sector"),
+        market_cap_tier=f.get("market_cap_tier"),
+        ticker=f.get("ticker"),
+    )
+    q_filter_outer = f"WHERE year_quarter = '{_escape_sql_str(f['quarter'])}'" if f.get("quarter") else ""
     sql_sma = f"""
-    WITH scoped AS (
+    WITH full_calc AS (
         SELECT
             t.ticker,
             t.trading_date,
+            d.year_quarter,
             t.close_price,
             AVG(t.close_price) OVER (
                 PARTITION BY t.ticker ORDER BY t.trading_date ROWS BETWEEN 19 PRECEDING AND CURRENT ROW
@@ -150,7 +158,11 @@ def build_scoped_kpi_sql(filters: Optional[Dict[str, Optional[str]]] = None) -> 
         JOIN dim_date d ON t.trading_date = d.full_date
         JOIN dim_company c ON t.ticker = c.ticker
         JOIN dim_sector s ON c.sector_id = s.sector_id
-        {where_trade}
+        {where_no_quarter}
+    ),
+    scoped AS (
+        SELECT * FROM full_calc
+        {q_filter_outer}
     ),
     latest_dt AS (SELECT MAX(trading_date) AS max_dt FROM scoped)
     SELECT
@@ -171,14 +183,15 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
         quarter=e.quarter,
         sector=e.sector,
         market_cap_tier=e.market_cap_tier,
-        ticker=e.ticker if code in ("TICKER_PROFILE", "FOREIGN_MONTHLY_TREND") else None,
+        ticker=e.ticker,
     )
-    where_comp = _build_where_clauses(
+    where_no_quarter = _build_where_clauses(
         quarter=None,
         sector=e.sector,
         market_cap_tier=e.market_cap_tier,
-        ticker=e.ticker if code == "TICKER_PROFILE" else None,
+        ticker=e.ticker,
     )
+    q_filter_outer = f"WHERE year_quarter = '{_escape_sql_str(e.quarter)}'" if e.quarter else ""
 
     if code == "LEGAL_POLICY":
         kw_clause = ""
@@ -206,6 +219,25 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
 
     if code == "FOREIGN_NET_RANKING":
         order_dir = "ASC" if e.sort_order == "ASC" else "DESC"
+        if e.asks_one_sided_foreign:
+            return f"""
+            SELECT
+                c.ticker AS ma_cp,
+                s.sector_name_vn AS nganh,
+                ROUND(SUM(fr.foreign_buy_value_vnd) / 1e9, 2) AS mua_ngoai_ty,
+                ROUND(SUM(fr.foreign_sell_value_vnd) / 1e9, 2) AS ban_ngoai_ty,
+                ROUND(SUM(fr.foreign_net_value_vnd) / 1e9, 2) AS rong_ngoai_ty,
+                ROUND(SUM(t.turnover_vnd) / 1e12, 2) AS gtgd_nghin_ty
+            FROM fact_foreign_trading fr
+            JOIN fact_daily_trading t ON fr.trading_date = t.trading_date AND fr.ticker = t.ticker
+            JOIN dim_date d ON fr.trading_date = d.full_date
+            JOIN dim_company c ON fr.ticker = c.ticker
+            JOIN dim_sector s ON c.sector_id = s.sector_id
+            {where_all}
+            GROUP BY c.ticker, s.sector_name_vn
+            ORDER BY rong_ngoai_ty {order_dir}
+            LIMIT {e.limit}
+            """
         return f"""
         WITH agg AS (
             SELECT
@@ -235,7 +267,7 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
         FROM ranked
         WHERE rn_sell <= 5 OR rn_buy <= 5
         ORDER BY rong_ngoai_ty {order_dir}
-        LIMIT 12
+        LIMIT 10
         """
 
     if code == "FOREIGN_MONTHLY_TREND":
@@ -258,10 +290,11 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
 
     if code == "FOREIGN_LAG_IMPACT":
         return f"""
-        WITH seq AS (
+        WITH seq_all AS (
             SELECT
                 t.ticker,
                 t.trading_date,
+                d.year_quarter,
                 fr.foreign_net_value_vnd / 1e9 AS net_bn,
                 t.pct_change AS ret_t0,
                 LEAD(t.pct_change, 1) OVER (PARTITION BY t.ticker ORDER BY t.trading_date) AS ret_t1,
@@ -271,7 +304,11 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
             JOIN dim_date d ON t.trading_date = d.full_date
             JOIN dim_company c ON t.ticker = c.ticker
             JOIN dim_sector s ON c.sector_id = s.sector_id
-            {where_all}
+            {where_no_quarter}
+        ),
+        seq AS (
+            SELECT * FROM seq_all
+            {q_filter_outer}
         )
         SELECT
             CASE
@@ -297,6 +334,7 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
             SELECT
                 s.sector_name_vn AS nganh,
                 COUNT(DISTINCT c.ticker) AS so_ma,
+                SUM(t.turnover_vnd) AS raw_turnover,
                 ROUND(SUM(t.turnover_vnd) / 1e12, 2) AS gtgd_nghin_ty,
                 ROUND(SUM(fr.foreign_net_value_vnd) / 1e9, 2) AS rong_ngoai_ty,
                 ROUND(AVG(t.pct_change), 3) AS tb_bien_dong_ngay_pct
@@ -312,11 +350,11 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
             nganh,
             so_ma,
             gtgd_nghin_ty,
-            ROUND(gtgd_nghin_ty * 100.0 / NULLIF(SUM(gtgd_nghin_ty) OVER (), 0), 2) AS ty_trong_pct,
+            ROUND(raw_turnover * 100.0 / NULLIF(SUM(raw_turnover) OVER (), 0), 2) AS ty_trong_pct,
             rong_ngoai_ty,
             tb_bien_dong_ngay_pct
         FROM sec
-        ORDER BY gtgd_nghin_ty DESC
+        ORDER BY raw_turnover DESC
         LIMIT 15
         """
 
@@ -341,7 +379,7 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
             ROUND(gtgd_t * 100.0 / NULLIF(SUM(gtgd_t) OVER (PARTITION BY quy), 0), 2) AS ty_trong_quy_pct
         FROM q_sec
         ORDER BY quy ASC, gtgd_t DESC
-        LIMIT 60
+        LIMIT 200
         """
 
     if code == "VALUATION_MATRIX":
@@ -369,25 +407,32 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
             JOIN dim_sector s ON c.sector_id = s.sector_id
             {where_val}
         ),
+        all_latest AS (
+            SELECT *
+            FROM latest_fin
+            WHERE rn = 1
+        ),
+        med AS (
+            SELECT
+                PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0) AS med_pe,
+                PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe_pct) AS med_roe
+            FROM all_latest
+        ),
         valid AS (
             SELECT
                 l.ticker AS ma_cp,
                 s.sector_name_vn AS nganh,
                 CAST(l.fiscal_year AS VARCHAR) || '-' || l.quarter AS ky_bctc,
+                l.pe_ratio AS raw_pe,
+                l.roe_pct AS raw_roe,
                 ROUND(l.pe_ratio, 2) AS pe,
                 ROUND(l.pb_ratio, 2) AS pb,
                 ROUND(l.roe_pct, 2) AS roe_pct,
                 ROUND(l.net_profit_billion_vnd, 1) AS lnst_ty
-            FROM latest_fin l
+            FROM all_latest l
             JOIN dim_company c ON l.ticker = c.ticker
             JOIN dim_sector s ON c.sector_id = s.sector_id
-            WHERE l.rn = 1 AND l.pe_ratio > 0
-        ),
-        med AS (
-            SELECT
-                PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe) AS med_pe,
-                PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe_pct) AS med_roe
-            FROM valid
+            WHERE l.pe_ratio > 0
         )
         SELECT
             v.ma_cp,
@@ -398,11 +443,13 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
             v.roe_pct,
             v.lnst_ty,
             CASE
-                WHEN v.pe <= m.med_pe AND v.roe_pct >= m.med_roe THEN 'P/E thấp, ROE cao'
-                WHEN v.pe > m.med_pe AND v.roe_pct >= m.med_roe THEN 'Tăng trưởng định giá cao'
-                WHEN v.pe <= m.med_pe AND v.roe_pct < m.med_roe THEN 'P/E thấp, ROE thấp'
+                WHEN v.raw_pe <= m.med_pe AND v.raw_roe >= m.med_roe THEN 'P/E thấp, ROE cao'
+                WHEN v.raw_pe > m.med_pe AND v.raw_roe >= m.med_roe THEN 'Tăng trưởng định giá cao'
+                WHEN v.raw_pe <= m.med_pe AND v.raw_roe < m.med_roe THEN 'P/E thấp, ROE thấp'
                 ELSE 'Định giá cao, ROE thấp'
-            END AS phan_nhom
+            END AS phan_nhom,
+            ROUND(m.med_pe, 2) AS _med_pe,
+            ROUND(m.med_roe, 2) AS _med_roe
         FROM valid v
         CROSS JOIN med m
         ORDER BY v.roe_pct DESC, v.pe ASC
@@ -411,11 +458,12 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
 
     if code == "TECHNICAL_SMA20":
         return f"""
-        WITH calc AS (
+        WITH full_calc AS (
             SELECT
                 t.ticker,
                 s.sector_name_vn AS nganh,
                 t.trading_date,
+                d.year_quarter,
                 t.close_price,
                 AVG(t.close_price) OVER (
                     PARTITION BY t.ticker ORDER BY t.trading_date ROWS BETWEEN 19 PRECEDING AND CURRENT ROW
@@ -427,7 +475,11 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
             JOIN dim_date d ON t.trading_date = d.full_date
             JOIN dim_company c ON t.ticker = c.ticker
             JOIN dim_sector s ON c.sector_id = s.sector_id
-            {where_all}
+            {where_no_quarter}
+        ),
+        calc AS (
+            SELECT * FROM full_calc
+            {q_filter_outer}
         ),
         latest_dt AS (SELECT MAX(trading_date) AS max_dt FROM calc)
         SELECT
@@ -561,23 +613,83 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
         """
 
     if code == "TICKER_PROFILE" and e.ticker:
+        # Tra cứu đích danh 1 mã CP: chỉ giữ bộ lọc quý, bỏ sector/market_cap_tier để tránh trả về 0 dòng khi xung đột
+        where_ticker_only = _build_where_clauses(
+            quarter=e.quarter,
+            ticker=e.ticker,
+        )
+        fin_q_cond = _build_fin_quarter_condition(e.quarter, alias="fr")
+        fin_q_sql = f"AND {fin_q_cond}" if fin_q_cond else ""
+        tk_esc = _escape_sql_str(e.ticker.upper())
         return f"""
+        WITH scoped_days AS (
+            SELECT
+                t.trading_date,
+                d.year_month,
+                t.close_price,
+                t.high_price,
+                t.low_price,
+                t.turnover_vnd,
+                fr.foreign_net_value_vnd,
+                FIRST_VALUE(t.close_price) OVER (ORDER BY t.trading_date ASC) AS first_close,
+                FIRST_VALUE(t.close_price) OVER (ORDER BY t.trading_date DESC) AS last_close
+            FROM fact_daily_trading t
+            JOIN fact_foreign_trading fr ON t.trading_date = fr.trading_date AND t.ticker = fr.ticker
+            JOIN dim_date d ON t.trading_date = d.full_date
+            JOIN dim_company c ON t.ticker = c.ticker
+            JOIN dim_sector s ON c.sector_id = s.sector_id
+            {where_ticker_only}
+        ),
+        overall AS (
+            SELECT
+                ROUND(SUM(turnover_vnd) / 1e12, 2) AS exact_total_gtgd,
+                ROUND(SUM(foreign_net_value_vnd) / 1e9, 2) AS exact_total_foreign,
+                ROUND(MAX(last_close), 2) AS last_close_price,
+                ROUND((MAX(last_close) - MAX(first_close)) * 100.0 / NULLIF(MAX(first_close), 0), 2) AS period_return_pct
+            FROM scoped_days
+        ),
+        latest_fin AS (
+            SELECT
+                CAST(fr.fiscal_year AS VARCHAR) || '-' || fr.quarter AS ky_bctc,
+                ROUND(fr.pe_ratio, 2) AS pe,
+                ROUND(fr.pb_ratio, 2) AS pb,
+                ROUND(fr.roe_pct, 2) AS roe_pct,
+                ROW_NUMBER() OVER (ORDER BY fr.fiscal_year DESC, fr.quarter DESC) AS rn
+            FROM fact_financial_ratios fr
+            WHERE fr.ticker = '{tk_esc}' {fin_q_sql}
+        ),
+        monthly AS (
+            SELECT
+                year_month AS thang,
+                COUNT(*) AS so_phien,
+                ROUND(AVG(close_price), 2) AS gia_tb,
+                ROUND(MAX(high_price), 2) AS gia_cao_nhat,
+                ROUND(MIN(low_price), 2) AS gia_thap_nhat,
+                ROUND(SUM(turnover_vnd) / 1e12, 2) AS gtgd_nghin_ty,
+                ROUND(SUM(foreign_net_value_vnd) / 1e9, 2) AS rong_ngoai_ty
+            FROM scoped_days
+            GROUP BY year_month
+        )
         SELECT
-            d.year_month AS thang,
-            COUNT(*) AS so_phien,
-            ROUND(AVG(t.close_price), 2) AS gia_tb,
-            ROUND(MAX(t.high_price), 2) AS gia_cao_nhat,
-            ROUND(MIN(t.low_price), 2) AS gia_thap_nhat,
-            ROUND(SUM(t.turnover_vnd) / 1e12, 2) AS gtgd_nghin_ty,
-            ROUND(SUM(fr.foreign_net_value_vnd) / 1e9, 2) AS rong_ngoai_ty
-        FROM fact_daily_trading t
-        JOIN fact_foreign_trading fr ON t.trading_date = fr.trading_date AND t.ticker = fr.ticker
-        JOIN dim_date d ON t.trading_date = d.full_date
-        JOIN dim_company c ON t.ticker = c.ticker
-        JOIN dim_sector s ON c.sector_id = s.sector_id
-        {where_all}
-        GROUP BY d.year_month
-        ORDER BY d.year_month ASC
+            m.thang,
+            m.so_phien,
+            m.gia_tb,
+            m.gia_cao_nhat,
+            m.gia_thap_nhat,
+            m.gtgd_nghin_ty,
+            m.rong_ngoai_ty,
+            o.exact_total_gtgd AS _exact_total_gtgd,
+            o.exact_total_foreign AS _exact_total_foreign,
+            o.last_close_price AS _last_close_price,
+            o.period_return_pct AS _period_return_pct,
+            f.pe AS _pe,
+            f.pb AS _pb,
+            f.roe_pct AS _roe_pct,
+            f.ky_bctc AS _ky_bctc
+        FROM monthly m
+        CROSS JOIN overall o
+        LEFT JOIN latest_fin f ON f.rn = 1
+        ORDER BY m.thang ASC
         LIMIT 24
         """
 
@@ -588,6 +700,7 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
         SELECT
             c.ticker AS ma_cp,
             s.sector_name_vn AS nganh,
+            SUM(t.turnover_vnd) AS raw_turnover,
             ROUND(SUM(t.turnover_vnd) / 1e12, 2) AS gtgd_nghin_ty,
             ROUND(SUM(t.volume) / 1e6, 2) AS kl_trieu_cp,
             ROUND(SUM(fr.foreign_net_value_vnd) / 1e9, 2) AS rong_ngoai_ty,
@@ -604,10 +717,10 @@ def build_sql_for_intent(intent: QueryIntent) -> str:
         ma_cp,
         nganh,
         gtgd_nghin_ty,
-        ROUND(gtgd_nghin_ty * 100.0 / NULLIF(SUM(gtgd_nghin_ty) OVER (), 0), 2) AS ty_trong_pct,
+        ROUND(raw_turnover * 100.0 / NULLIF(SUM(raw_turnover) OVER (), 0), 2) AS ty_trong_pct,
         kl_trieu_cp,
         rong_ngoai_ty
     FROM agg
-    ORDER BY gtgd_nghin_ty {order_dir}
+    ORDER BY raw_turnover {order_dir}
     LIMIT {e.limit}
     """

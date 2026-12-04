@@ -35,7 +35,7 @@ def _load_bucket_fundamentals() -> pd.DataFrame:
             ROW_NUMBER() OVER (PARTITION BY fr.ticker ORDER BY fr.fiscal_year DESC, fr.quarter DESC) AS rn
         FROM fact_financial_ratios fr
     ),
-    valid AS (
+    all_latest AS (
         SELECT
             c.ticker,
             s.sector_name_vn,
@@ -45,13 +45,13 @@ def _load_bucket_fundamentals() -> pd.DataFrame:
         FROM latest_fin l
         JOIN dim_company c ON l.ticker = c.ticker
         JOIN dim_sector s ON c.sector_id = s.sector_id
-        WHERE l.rn = 1 AND l.pe_ratio > 0
+        WHERE l.rn = 1
     ),
     med AS (
         SELECT
-            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) AS med_pe,
+            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0) AS med_pe,
             PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe_pct) AS med_roe
-        FROM valid
+        FROM all_latest
     ),
     bucketed AS (
         SELECT
@@ -62,20 +62,24 @@ def _load_bucket_fundamentals() -> pd.DataFrame:
             v.roe_pct,
             CASE
                 WHEN v.sector_name_vn = 'Ngân hàng' THEN 'core_bank'
-                WHEN v.pe_ratio <= m.med_pe AND v.roe_pct >= m.med_roe THEN 'value_nonbank'
+                WHEN v.pe_ratio > 0 AND v.pe_ratio <= m.med_pe AND v.roe_pct >= m.med_roe THEN 'value_nonbank'
                 WHEN v.sector_name_vn IN ('Công nghệ thông tin', 'Bán lẻ & Tiêu dùng', 'Thực phẩm & Đồ uống') THEN 'growth_retail'
                 ELSE 'other'
             END AS bucket
-        FROM valid v
+        FROM all_latest v
         CROSS JOIN med m
     )
     SELECT
         bucket,
         COUNT(*) AS ticker_count,
-        ROUND(AVG(pe_ratio), 2) AS avg_pe,
-        ROUND(AVG(pb_ratio), 2) AS avg_pb,
+        ROUND(
+            COUNT(pe_ratio) FILTER (WHERE pe_ratio > 0)
+            / NULLIF(SUM(1.0 / pe_ratio) FILTER (WHERE pe_ratio > 0), 0),
+            2
+        ) AS avg_pe,
+        ROUND(AVG(pb_ratio) FILTER (WHERE pb_ratio > 0), 2) AS avg_pb,
         ROUND(AVG(roe_pct), 2) AS avg_roe,
-        STRING_AGG(ticker, ', ') AS sample_tickers
+        STRING_AGG(ticker, ', ' ORDER BY ticker) AS sample_tickers
     FROM bucketed
     WHERE bucket != 'other'
     GROUP BY bucket
@@ -97,29 +101,29 @@ def _load_bucket_daily_returns() -> pd.DataFrame:
             ROW_NUMBER() OVER (PARTITION BY fr.ticker ORDER BY fr.fiscal_year DESC, fr.quarter DESC) AS rn
         FROM fact_financial_ratios fr
     ),
-    valid AS (
+    all_latest AS (
         SELECT c.ticker, s.sector_name_vn, l.pe_ratio, l.roe_pct
         FROM latest_fin l
         JOIN dim_company c ON l.ticker = c.ticker
         JOIN dim_sector s ON c.sector_id = s.sector_id
-        WHERE l.rn = 1 AND l.pe_ratio > 0
+        WHERE l.rn = 1
     ),
     med AS (
         SELECT
-            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) AS med_pe,
+            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0) AS med_pe,
             PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe_pct) AS med_roe
-        FROM valid
+        FROM all_latest
     ),
     ticker_bucket AS (
         SELECT
             v.ticker,
             CASE
                 WHEN v.sector_name_vn = 'Ngân hàng' THEN 'core_bank'
-                WHEN v.pe_ratio <= m.med_pe AND v.roe_pct >= m.med_roe THEN 'value_nonbank'
+                WHEN v.pe_ratio > 0 AND v.pe_ratio <= m.med_pe AND v.roe_pct >= m.med_roe THEN 'value_nonbank'
                 WHEN v.sector_name_vn IN ('Công nghệ thông tin', 'Bán lẻ & Tiêu dùng', 'Thực phẩm & Đồ uống') THEN 'growth_retail'
                 ELSE 'other'
             END AS bucket
-        FROM valid v
+        FROM all_latest v
         CROSS JOIN med m
     )
     SELECT
@@ -156,20 +160,41 @@ def simulate_portfolio(
     Mô phỏng định giá & backtest lịch sử thực chứng cho danh mục 4 nhóm tài sản.
     Tự động chuẩn hóa về tổng 100% nếu tổng đầu vào khác 100.
     """
+    numeric_inputs = {
+        "w_core_bank": w_core_bank,
+        "w_value_nonbank": w_value_nonbank,
+        "w_growth_retail": w_growth_retail,
+        "w_cash": w_cash,
+        "total_capital_bn": total_capital_bn,
+    }
+    parsed: Dict[str, float] = {}
+    for k, raw_val in numeric_inputs.items():
+        try:
+            fval = float(raw_val)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Tham số '{k}' phải là số hợp lệ.") from exc
+        if not math.isfinite(fval):
+            raise ValueError(f"Tham số '{k}' không chấp nhận giá trị NaN hoặc Infinity.")
+        parsed[k] = fval
+
     raw_weights = [
-        max(0.0, float(w_core_bank)),
-        max(0.0, float(w_value_nonbank)),
-        max(0.0, float(w_growth_retail)),
-        max(0.0, float(w_cash)),
+        max(0.0, parsed["w_core_bank"]),
+        max(0.0, parsed["w_value_nonbank"]),
+        max(0.0, parsed["w_growth_retail"]),
+        max(0.0, parsed["w_cash"]),
     ]
     total_w = sum(raw_weights)
     if total_w <= 0:
         raw_weights = [45.0, 25.0, 10.0, 20.0]
         total_w = 100.0
     weights = [round(w * 100.0 / total_w, 1) for w in raw_weights]
-    weights[-1] = round(100.0 - sum(weights[:-1]), 1)
+    diff = round(100.0 - sum(weights), 1)
+    if diff != 0.0:
+        # Dồn sai số làm tròn vào nhóm có tỷ trọng lớn nhất (không tạo trọng số âm hoặc tiền mặt ảo)
+        max_idx = max(range(len(weights)), key=lambda i: weights[i])
+        weights[max_idx] = round(weights[max_idx] + diff, 1)
 
-    capital = max(1.0, float(total_capital_bn))
+    capital = max(1.0, parsed["total_capital_bn"])
     df_fund = _load_bucket_fundamentals()
     bucket_map = {row["bucket"]: row for _, row in df_fund.iterrows()}
 
@@ -221,14 +246,20 @@ def simulate_portfolio(
 
     equity_weight = weights[0] + weights[1] + weights[2]
     if equity_weight > 0:
-        port_pe = round(
-            sum(g["avg_pe"] * g["weight_pct"] for g in groups[:3]) / equity_weight, 2
+        # Harmonic weighted P/E (chuẩn tài chính: 1 / SUM(w_i / PE_i))
+        earnings_yield = sum(
+            (g["weight_pct"] / equity_weight) / g["avg_pe"]
+            for g in groups[:3]
+            if g["weight_pct"] > 0 and g["avg_pe"] > 0
         )
+        port_pe = round(1.0 / earnings_yield, 2) if earnings_yield > 0 else 0.0
+        equity_roe = sum(g["avg_roe"] * g["weight_pct"] for g in groups[:3]) / equity_weight
     else:
         port_pe = 0.0
+        equity_roe = 0.0
     port_roe = round(sum(g["avg_roe"] * g["weight_pct"] for g in groups) / 100.0, 2)
 
-    # --- BACKTEST THỰC CHỨNG TRÊN 246 PHIÊN LỊCH SỬ ---
+    # --- BACKTEST THỰC CHỨNG TRÊN LỊCH SỬ GIAO DỊCH (DAILY EQUAL-WEIGHT REBALANCING) ---
     df_ret = _load_bucket_daily_returns()
     w0, w1, w2, w3 = [w / 100.0 for w in weights]
     daily_cash_ret = RISK_FREE_ANNUAL / 252.0  # % / phiên
@@ -243,14 +274,21 @@ def simulate_portfolio(
         port_nav = capital * np.cumprod(1.0 + port_daily_pct / 100.0)
         bm_nav = capital * np.cumprod(1.0 + r_bm / 100.0)
 
+        trading_days = len(df_ret)
         backtest_return_pct = round(float((port_nav[-1] / capital - 1.0) * 100.0), 2)
         benchmark_return_pct = round(float((bm_nav[-1] / capital - 1.0) * 100.0), 2)
+        # Năm hóa lợi suất (CAGR) để tính Sharpe chuẩn mực bất kể độ dài cửa sổ phiên
+        ann_return_pct = (
+            float(((max(port_nav[-1], 1e-9) / capital) ** (252.0 / trading_days) - 1.0) * 100.0)
+            if trading_days > 0
+            else 0.0
+        )
         ann_vol_pct = round(float(np.std(port_daily_pct, ddof=1) * math.sqrt(252.0)), 2) if len(port_daily_pct) > 1 else 0.0
         bm_vol_pct = round(float(np.std(r_bm, ddof=1) * math.sqrt(252.0)), 2) if len(r_bm) > 1 else 0.0
-        max_dd_pct = round(_compute_max_drawdown(port_nav), 2)
-        bm_max_dd_pct = round(_compute_max_drawdown(bm_nav), 2)
-        sharpe = round((backtest_return_pct - RISK_FREE_ANNUAL) / ann_vol_pct, 2) if ann_vol_pct > 0.05 else 0.0
-        trading_days = len(df_ret)
+        # Chèn vốn gốc ban đầu trước phiên 1 để không bỏ sót sụt giảm phiên đầu tiên
+        max_dd_pct = round(_compute_max_drawdown(np.concatenate(([capital], port_nav))), 2)
+        bm_max_dd_pct = round(_compute_max_drawdown(np.concatenate(([capital], bm_nav))), 2)
+        sharpe = round((ann_return_pct - RISK_FREE_ANNUAL) / ann_vol_pct, 2) if ann_vol_pct > 0.05 else 0.0
 
         # Lấy mẫu đều (~65 điểm) để đường NAV mượt và payload gọn
         step = max(1, len(df_ret) // 65)
@@ -265,6 +303,7 @@ def simulate_portfolio(
     else:
         backtest_return_pct = 0.0
         benchmark_return_pct = 0.0
+        ann_return_pct = 0.0
         ann_vol_pct = 0.0
         bm_vol_pct = 0.0
         max_dd_pct = 0.0
@@ -274,19 +313,19 @@ def simulate_portfolio(
         nav_series = {"dates": [], "portfolio_nav": [], "benchmark_nav": []}
 
     # --- 3 KỊCH BẢN NEO THEO ĐỘ BIẾN ĐỘNG & LỢI SUẤT THỰC CHỨNG CỦA TỔ HỢP ---
-    # Cơ sở: trung hòa giữa lợi suất kỳ vọng dài hạn (ROE/PE) và thực chứng lịch sử
+    # Không chiết khấu kép eq_ratio: tách riêng phần ROE cổ phiếu (equity_roe) và lãi suất tiền mặt
     eq_ratio = equity_weight / 100.0
-    # Tác động riêng của độ biến động thực tế từng tổ hợp tỷ trọng
+    fundamental_expected_ret = equity_roe * 0.65 * eq_ratio + RISK_FREE_ANNUAL * (1.0 - eq_ratio)
     base_ret = round(
-        max(-15.0, min(35.0, 0.45 * backtest_return_pct + 0.55 * (port_roe * 0.65 * eq_ratio + RISK_FREE_ANNUAL * (1 - eq_ratio)))),
+        max(-15.0, min(35.0, 0.45 * ann_return_pct + 0.55 * fundamental_expected_ret)),
         1,
     )
     bull_ret = round(base_ret + 0.65 * ann_vol_pct, 1)
     bear_ret = round(base_ret - 0.85 * ann_vol_pct, 1)
 
-    base_dd = round(max_dd_pct * 0.75, 1)
-    bull_dd = round(max_dd_pct * 0.45, 1)
-    bear_dd = round(min(max_dd_pct * 1.25, -round(ann_vol_pct * 0.9, 1)), 1)
+    base_dd = round(max(-95.0, max_dd_pct * 0.75), 1)
+    bull_dd = round(max(-95.0, max_dd_pct * 0.45), 1)
+    bear_dd = round(max(-95.0, min(max_dd_pct * 1.25, -round(ann_vol_pct * 0.9, 1))), 1)
 
     scenarios = [
         {

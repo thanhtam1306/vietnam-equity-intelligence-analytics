@@ -136,8 +136,26 @@ def run_all_dq_gates(raw_dir="data/raw"):
             gate3_pass = False
     print("  ✅ fact_foreign_trading: 100% khối lượng và giá trị mua/bán nước ngoài không âm")
 
+    # 3.5 Financial ratios validity & zero-filled source anomaly disclosure (5-Layer QA Gate)
+    neg_pb = (fact_financial["pb_ratio"] <= 0).sum()
+    if neg_pb > 0:
+        print(f"  ❌ fact_financial_ratios.pb_ratio: có {neg_pb} dòng <= 0")
+        gate3_pass = False
+    zero_pe = fact_financial[fact_financial["pe_ratio"].isna() | (fact_financial["pe_ratio"] <= 0)]
+    zero_mcap = fact_financial[fact_financial["market_cap_billion_vnd"].isna() | (fact_financial["market_cap_billion_vnd"] <= 0)]
+    if not zero_pe.empty:
+        pe_tags = ", ".join(f"{r['ticker']}({r['fiscal_year']}-{r['quarter']})" for _, r in zero_pe.iterrows())
+        print(f"  ⚠️  fact_financial_ratios.pe_ratio <= 0 ({len(zero_pe)} dòng nguồn live): {pe_tags} — cần lọc pe_ratio > 0 khi tính Median/Weighted P/E")
+    if not zero_mcap.empty:
+        mc_tags = ", ".join(f"{r['ticker']}({r['fiscal_year']}-{r['quarter']})" for _, r in zero_mcap.iterrows())
+        print(f"  ⚠️  fact_financial_ratios.market_cap_billion_vnd <= 0 ({len(zero_mcap)} dòng nguồn live): {mc_tags}")
+    if zero_pe.empty and zero_mcap.empty and neg_pb == 0:
+        print("  ✅ fact_financial_ratios: 100% P/E, P/B và Vốn hóa hợp lệ (> 0)")
+
     if gate3_pass:
-        audit_summary.append("Gate 3 (Validity): ĐẠT 100% (Giá > 0, High >= Low, Vol >= 0)")
+        audit_summary.append(
+            f"Gate 3 (Validity): ĐẠT 100% (Giá > 0, High >= Low, Vol >= 0; ghi nhận minh bạch {len(zero_pe)} dòng P/E=0 & {len(zero_mcap)} dòng MCap=0 từ nguồn live)"
+        )
     else:
         all_passed = False
 

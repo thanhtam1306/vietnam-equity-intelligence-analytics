@@ -8,6 +8,7 @@ trong SQLite WAL ở thư mục tạm hệ thống để chia sẻ đồng bộ 
 workers trên Render, kể cả khi iframe sandbox của Power BI chặn sessionStorage.
 """
 
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -72,20 +73,21 @@ def get_history(
     """Đọc danh sách lượt hỏi đáp còn hiệu lực của phiên."""
     now = time.time()
     try:
-        with _get_conn(db_path) as conn:
-            _purge_expired(conn, now, ttl_seconds)
-            row = conn.execute(
-                "SELECT history_json, updated_at FROM chat_sessions WHERE session_key = ?",
-                (session_key,),
-            ).fetchone()
-            if not row:
-                return []
-            history_json, updated_at = row
-            if now - float(updated_at) > ttl_seconds:
-                conn.execute("DELETE FROM chat_sessions WHERE session_key = ?", (session_key,))
-                return []
-            parsed = json.loads(history_json)
-            return parsed if isinstance(parsed, list) else []
+        with closing(_get_conn(db_path)) as conn:
+            with conn:
+                _purge_expired(conn, now, ttl_seconds)
+                row = conn.execute(
+                    "SELECT history_json, updated_at FROM chat_sessions WHERE session_key = ?",
+                    (session_key,),
+                ).fetchone()
+                if not row:
+                    return []
+                history_json, updated_at = row
+                if now - float(updated_at) > ttl_seconds:
+                    conn.execute("DELETE FROM chat_sessions WHERE session_key = ?", (session_key,))
+                    return []
+                parsed = json.loads(history_json)
+                return parsed if isinstance(parsed, list) else []
     except Exception:
         return []
 
@@ -99,7 +101,7 @@ def append_turn(
     ttl_seconds: int = DEFAULT_TTL_SECONDS,
     max_turns: int = MAX_TURNS_PER_SESSION,
 ) -> List[Dict[str, Any]]:
-    """Lưu thêm 1 lượt hỏi đáp vào phiên và tự dọn các phiên hết hạn."""
+    """Lưu thêm 1 lượt hỏi đáp vào phiên và tự dọn các phiên hết hạn (an toàn đa worker)."""
     now = time.time()
     compact_turn = {
         "question": str(question or "").strip(),
@@ -107,35 +109,42 @@ def append_turn(
         "saved_at": int(now),
     }
     try:
-        with _get_conn(db_path) as conn:
-            _purge_expired(conn, now, ttl_seconds)
-            row = conn.execute(
-                "SELECT history_json FROM chat_sessions WHERE session_key = ?",
-                (session_key,),
-            ).fetchone()
-            turns: List[Dict[str, Any]] = []
-            if row:
-                try:
-                    loaded = json.loads(row[0])
-                    if isinstance(loaded, list):
-                        turns = loaded
-                except Exception:
-                    turns = []
-            turns.append(compact_turn)
-            if len(turns) > max_turns:
-                turns = turns[-max_turns:]
-            payload = json.dumps(turns, ensure_ascii=False)
-            conn.execute(
-                """
-                INSERT INTO chat_sessions (session_key, history_json, updated_at)
-                VALUES (?, ?, ?)
-                ON CONFLICT(session_key) DO UPDATE SET
-                    history_json = excluded.history_json,
-                    updated_at = excluded.updated_at
-                """,
-                (session_key, payload, now),
-            )
-            return turns
+        with closing(_get_conn(db_path)) as conn:
+            conn.isolation_level = None
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                _purge_expired(conn, now, ttl_seconds)
+                row = conn.execute(
+                    "SELECT history_json FROM chat_sessions WHERE session_key = ?",
+                    (session_key,),
+                ).fetchone()
+                turns: List[Dict[str, Any]] = []
+                if row:
+                    try:
+                        loaded = json.loads(row[0])
+                        if isinstance(loaded, list):
+                            turns = loaded
+                    except Exception:
+                        turns = []
+                turns.append(compact_turn)
+                if len(turns) > max_turns:
+                    turns = turns[-max_turns:]
+                payload = json.dumps(turns, ensure_ascii=False)
+                conn.execute(
+                    """
+                    INSERT INTO chat_sessions (session_key, history_json, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(session_key) DO UPDATE SET
+                        history_json = excluded.history_json,
+                        updated_at = excluded.updated_at
+                    """,
+                    (session_key, payload, now),
+                )
+                conn.execute("COMMIT")
+                return turns
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
     except Exception:
         return [compact_turn]
 
@@ -147,7 +156,8 @@ def clear_history(
 ) -> None:
     """Xóa toàn bộ lịch sử hội thoại của phiên hiện tại."""
     try:
-        with _get_conn(db_path) as conn:
-            conn.execute("DELETE FROM chat_sessions WHERE session_key = ?", (session_key,))
+        with closing(_get_conn(db_path)) as conn:
+            with conn:
+                conn.execute("DELETE FROM chat_sessions WHERE session_key = ?", (session_key,))
     except Exception:
         pass

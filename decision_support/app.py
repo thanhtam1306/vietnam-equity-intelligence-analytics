@@ -17,7 +17,7 @@ from typing import Any, Dict, Optional, Tuple
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
 
-from decision_support.core.catalog import load_metadata_snapshot
+from decision_support.core.catalog import load_metadata_snapshot, sanitize_filters_against_catalog
 from decision_support.core.chat_store import (
     DEFAULT_TTL_SECONDS,
     append_turn,
@@ -124,7 +124,7 @@ def api_init():
     engine = get_equity_engine()
     health = _get_cached_health()
     meta = load_metadata_snapshot()
-    init_filters = _extract_filters(
+    raw_init_filters = _extract_filters(
         {
             "quarter": request.args.get("quarter"),
             "sector": request.args.get("sector"),
@@ -132,6 +132,7 @@ def api_init():
             "ticker": request.args.get("ticker"),
         }
     )
+    init_filters = sanitize_filters_against_catalog(raw_init_filters)
     active_page = (request.args.get("page") or "").strip() or None
     kpis = engine.get_scoped_kpis(init_filters)
 

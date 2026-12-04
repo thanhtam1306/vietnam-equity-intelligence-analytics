@@ -182,6 +182,9 @@ class EquityDecisionEngine:
                 summary_note["bullets"] = llm_bullets
 
             chart_config = build_chart_config(effective_intent, df)
+            # Ẩn các cột metadata nội bộ bắt đầu bằng '_' (VD: _med_pe, _med_roe) khỏi bảng hiển thị
+            public_cols = [c for c in df.columns if not str(c).startswith("_")]
+            public_df = df[public_cols] if public_cols else df
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
 
             return {
@@ -192,9 +195,9 @@ class EquityDecisionEngine:
                 "engine_mode": engine_mode,
                 "db_backend": get_active_backend(),
                 "latency_ms": latency_ms,
-                "columns": df.columns.tolist(),
-                "records": _df_to_records(df),
-                "total_rows": len(df),
+                "columns": public_df.columns.tolist(),
+                "records": _df_to_records(public_df),
+                "total_rows": len(public_df),
                 "summary_note": summary_note,
                 "chart": chart_config,
                 "sql_query": sql_used,

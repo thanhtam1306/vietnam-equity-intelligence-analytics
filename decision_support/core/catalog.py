@@ -76,17 +76,19 @@ QUY TẮC SQL BẮT BUỘC (TƯƠNG THÍCH DUCKDB & POSTGRESQL 18):
 
 
 def get_sector_aliases() -> Dict[str, List[str]]:
-    """Ánh xạ từ khóa tiếng Việt thường dùng sang tên nhóm ngành chuẩn trong dim_sector."""
+    """Ánh xạ từ khóa tiếng Việt thường dùng sang tên nhóm ngành chuẩn trong dim_sector.
+    Lưu ý: Đặt tên ngành cụ thể hơn ('Bất động sản KCN') trước ngành tổng quát ('Bất động sản').
+    """
     return {
+        "Bất động sản KCN": ["bất động sản kcn", "bđs kcn", "khu công nghiệp", "kcn"],
         "Ngân hàng": ["ngân hàng", "bank", "tín dụng", "nhà băng"],
         "Bất động sản": ["bất động sản", "bđs", "nhà đất", "địa ốc"],
-        "Chứng khoán": ["chứng khoán", "môi giới", "ctck", "dịch vụ chứng khoán"],
+        "Dịch vụ chứng khoán": ["dịch vụ chứng khoán", "chứng khoán", "môi giới", "ctck"],
         "Thép & Tài nguyên": ["thép", "tài nguyên", "kim loại", "vật liệu"],
-        "Công nghệ thông tin": ["công nghệ", "cntt", "it", "phần mềm", "fpt"],
+        "Công nghệ thông tin": ["công nghệ thông tin", "công nghệ", "cntt", "it", "phần mềm"],
         "Bán lẻ & Tiêu dùng": ["bán lẻ", "tiêu dùng", "retail"],
         "Thực phẩm & Đồ uống": ["thực phẩm", "đồ uống", "f&b", "bia", "sữa"],
-        "Năng lượng & Dầu khí": ["dầu khí", "năng lượng", "điện", "khí", "xăng dầu"],
-        "Bất động sản KCN": ["khu công nghiệp", "kcn", "bđs kcn"],
+        "Dầu khí & Năng lượng": ["dầu khí", "năng lượng", "điện lực", "khí đốt", "xăng dầu"],
     }
 
 

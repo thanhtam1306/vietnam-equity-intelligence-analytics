@@ -30,7 +30,9 @@ class QueryEntities:
     quarter: Optional[str] = None
     market_cap_tier: Optional[str] = None
     limit: int = 10
+    has_explicit_limit: bool = False
     sort_order: str = "DESC"
+    asks_one_sided_foreign: bool = False
     policy_keyword: Optional[str] = None
 
 
@@ -57,12 +59,18 @@ def _extract_ticker(text: str) -> Optional[str]:
     return found[0] if found else None
 
 
+def _contains_whole_term(text_lower: str, term: str) -> bool:
+    """Khớp từ/cụm từ theo ranh giới từ Unicode (tránh 'it' khớp 'profit' hay 'điện' khớp 'đại diện')."""
+    pattern = rf"(?<![A-Za-z0-9À-ỹ]){re.escape(term.lower())}(?![A-Za-z0-9À-ỹ])"
+    return re.search(pattern, text_lower) is not None
+
+
 def _extract_sector(text_lower: str) -> Optional[str]:
     for canonical, aliases in get_sector_aliases().items():
-        if canonical.lower() in text_lower:
+        if _contains_whole_term(text_lower, canonical):
             return canonical
         for alias in aliases:
-            if alias in text_lower:
+            if _contains_whole_term(text_lower, alias):
                 return canonical
     return None
 
@@ -78,16 +86,16 @@ def _extract_quarter(text: str) -> Optional[str]:
     return None
 
 
-def _extract_limit(text_lower: str, default: int = 10) -> int:
+def _extract_limit(text_lower: str, default: int = 10):
     m = re.search(r"\btop\s*(\d{1,2})\b", text_lower)
     if m:
-        return max(3, min(30, int(m.group(1))))
+        return max(1, min(30, int(m.group(1)))), True
     m2 = re.search(r"\b(\d{1,2})\s*(?:mã|cổ phiếu|cp|ngành)\b", text_lower)
     if m2:
         val = int(m2.group(1))
         if 1 <= val <= 30:
-            return val
-    return default
+            return val, True
+    return default, False
 
 
 def _extract_policy_keyword(text_lower: str) -> Optional[str]:
@@ -123,18 +131,37 @@ def route_query_intent(
     extracted_tickers = _extract_tickers(q)
     primary_ticker = extracted_tickers[0] if extracted_tickers else (filters.get("ticker") or None)
 
+    extracted_limit, has_explicit_limit = _extract_limit(ql, default=10)
     entities = QueryEntities(
         ticker=primary_ticker,
         tickers=extracted_tickers,
         sector=_extract_sector(ql) or filters.get("sector") or None,
         quarter=_extract_quarter(q) or filters.get("quarter") or None,
         market_cap_tier=filters.get("market_cap_tier") or None,
-        limit=_extract_limit(ql, default=10),
+        limit=extracted_limit,
+        has_explicit_limit=has_explicit_limit,
         policy_keyword=_extract_policy_keyword(ql),
     )
 
-    if any(k in ql for k in ["thấp nhất", "nhỏ nhất", "yếu nhất", "kém nhất", "bán ròng mạnh", "bán mạnh", "xả mạnh"]):
+    asks_both_foreign = any(k in ql for k in ["mua bán ròng", "mua/bán ròng", "mua / bán ròng", "gom ròng và bán"])
+    has_buy_term = any(k in ql for k in ["mua ròng", "gom ròng", "mua nhiều", "mua mạnh"])
+    asks_sell_foreign = any(
+        k in ql
+        for k in [
+            "bán ròng mạnh", "bán mạnh", "xả mạnh",
+            "bán ròng nhiều", "bán nhiều nhất", "bị bán ròng", "xả nhiều", "bán tháo", "xả ròng",
+        ]
+    ) or ("bán ròng" in ql and not has_buy_term and not asks_both_foreign)
+    asks_buy_foreign = any(
+        k in ql
+        for k in ["mua ròng mạnh", "mua ròng nhiều", "gom ròng mạnh", "gom ròng nhiều", "mua nhiều nhất"]
+    )
+    if any(k in ql for k in ["thấp nhất", "nhỏ nhất", "yếu nhất", "kém nhất"]) or (asks_sell_foreign and not asks_both_foreign):
         entities.sort_order = "ASC"
+    if has_explicit_limit and not asks_both_foreign and (asks_sell_foreign or asks_buy_foreign):
+        entities.asks_one_sided_foreign = True
+
+    has_pe_kw = re.search(r"(?<![a-z0-9])p/?e(?![a-z0-9])", ql) is not None
 
     # 0. Hỏi đáp về Power BI Dashboard, công thức DAX Measures, Slicer & Drill-through
     pbi_explicit_kws = [
@@ -147,14 +174,17 @@ def route_query_intent(
     pbi_formula_kws = ["công thức", "tính như thế nào", "tính thế nào", "tính ra sao", "nằm ở trang nào", "xem ở trang nào"]
     if any(k in ql for k in pbi_explicit_kws) or (
         any(k in ql for k in pbi_formula_kws)
-        and any(k in ql for k in ["p/e", "pe ", "roe", "sma20", "velocity", "vòng quay", "lũy kế", "delta", "drawdown", "biểu đồ", "báo cáo", "trang", "tỷ trọng", "ngày trong tuần"])
+        and (
+            has_pe_kw
+            or any(k in ql for k in ["roe", "sma20", "velocity", "vòng quay", "lũy kế", "delta", "drawdown", "biểu đồ", "báo cáo", "trang", "tỷ trọng", "ngày trong tuần"])
+        )
     ):
         return QueryIntent("POWER_BI_GUIDE", "Hướng dẫn Power BI Dashboard & Công thức DAX", entities)
 
     # 1. Tra cứu thuần văn bản pháp lý (nếu không hỏi kèm bảng số giao dịch cụ thể)
-    asks_trading_data = any(
+    asks_trading_data = has_pe_kw or any(
         k in ql
-        for k in ["top", "mã nào", "bao nhiêu", "bán ròng", "mua ròng", "thanh khoản", "p/e", "roe", "sma20", "tỷ trọng", "so sánh"]
+        for k in ["top", "mã nào", "bao nhiêu", "bán ròng", "mua ròng", "thanh khoản", "roe", "sma20", "tỷ trọng", "so sánh"]
     )
     if (entities.policy_keyword or any(k in ql for k in ["pháp lý", "quy định", "văn bản", "nghị định", "thông tư", "luật"])) and not asks_trading_data:
         return QueryIntent("LEGAL_POLICY", "Tra cứu quy định & văn bản pháp lý", entities)
@@ -195,18 +225,14 @@ def route_query_intent(
         return QueryIntent("SECTOR_FLOW", "Thanh khoản & dòng tiền theo nhóm ngành ICB", entities)
 
     # 7. Ma trận Định giá P/E vs ROE / P/E thấp ROE cao
-    if any(k in ql for k in ["p/e", "pe ", "p/b", "roe", "định giá", "rẻ", "value champion", "bẫy giá rẻ", "value trap", "sinh lời"]):
+    if has_pe_kw or any(k in ql for k in ["p/b", "roe", "định giá", "rẻ", "value champion", "bẫy giá rẻ", "value trap", "sinh lời"]):
         return QueryIntent("VALUATION_MATRIX", "Định giá P/E và hiệu quả sinh lời ROE", entities)
 
     # 8. Kỹ thuật SMA20
     if any(k in ql for k in ["sma20", "sma 20", "đường trung bình", "kỹ thuật", "trên sma", "dưới sma", "động lượng"]):
         return QueryIntent("TECHNICAL_SMA20", "Vị thế giá so với đường SMA20", entities)
 
-    # 9. Hiệu ứng ngày trong tuần
-    if any(k in ql for k in ["ngày trong tuần", "thứ hai", "thứ sáu", "thứ năm", "weekday", "monday"]):
-        return QueryIntent("WEEKDAY_EFFECT", "Hiệu ứng giao dịch theo ngày trong tuần", entities)
-
-    # 10. Vòng quay cổ phiếu (Turnover Velocity)
+    # 9. Vòng quay cổ phiếu (Turnover Velocity)
     if any(k in ql for k in ["vòng quay", "velocity", "đổi chủ", "cô đặc"]):
         return QueryIntent("TURNOVER_VELOCITY", "Vận tốc vòng quay cổ phiếu", entities)
 

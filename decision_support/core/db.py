@@ -44,11 +44,23 @@ _pg_pool = None
 _last_backend = "duckdb"
 _query_cache: Dict[Tuple[str, Optional[Tuple[Any, ...]], int], Tuple[float, pd.DataFrame]] = {}
 CACHE_TTL_SECONDS = float(os.getenv("QUERY_CACHE_TTL", "300"))
+MAX_CACHE_ENTRIES = int(os.getenv("QUERY_CACHE_MAX_ENTRIES", "128"))
 
 
 def clear_query_cache() -> None:
     """Xóa bộ nhớ đệm truy vấn (dùng khi refresh dữ liệu hoặc chạy test)."""
     _query_cache.clear()
+
+
+def _evict_cache_if_needed(now: float, ttl_seconds: float) -> None:
+    if len(_query_cache) < MAX_CACHE_ENTRIES:
+        return
+    expired = [k for k, (ts, _) in _query_cache.items() if (now - ts) >= ttl_seconds]
+    for k in expired:
+        _query_cache.pop(k, None)
+    while len(_query_cache) >= MAX_CACHE_ENTRIES:
+        oldest_key = min(_query_cache.items(), key=lambda item: item[1][0])[0]
+        _query_cache.pop(oldest_key, None)
 
 
 def execute_cached_query(
@@ -58,7 +70,7 @@ def execute_cached_query(
     max_limit: int = 500,
     ttl_seconds: float = CACHE_TTL_SECONDS,
 ) -> pd.DataFrame:
-    """Thực thi truy vấn chỉ đọc có TTL cache cho các truy vấn lặp lại (metadata, KPIs, backtest)."""
+    """Thực thi truy vấn chỉ đọc có TTL cache giới hạn dung lượng cho các truy vấn lặp lại."""
     cache_key = (sql.strip(), params, max_limit)
     now = time.monotonic()
     cached = _query_cache.get(cache_key)
@@ -67,19 +79,20 @@ def execute_cached_query(
         if (now - ts) < ttl_seconds:
             return df_cached.copy()
     df = execute_query(sql, params=params, use_guardrails=use_guardrails, max_limit=max_limit)
+    _evict_cache_if_needed(now, ttl_seconds)
     _query_cache[cache_key] = (now, df.copy())
     return df
 
 
 def _get_pg_pool():
-    """Khởi tạo hoặc trả về PostgreSQL 18 connection pool nếu có psycopg2."""
+    """Khởi tạo hoặc trả về PostgreSQL 18 ThreadedConnectionPool nếu có psycopg2."""
     global _pg_pool
     if _pg_pool is not None and not getattr(_pg_pool, "closed", True):
         return _pg_pool
     try:
         from psycopg2 import pool as pg_pool
 
-        _pg_pool = pg_pool.SimpleConnectionPool(
+        _pg_pool = pg_pool.ThreadedConnectionPool(
             minconn=1,
             maxconn=8,
             host=PG_HOST,
@@ -115,6 +128,8 @@ def get_db_connection() -> Tuple[str, Any]:
         raise FileNotFoundError(f"Không tìm thấy tệp DuckDB tại: {DUCKDB_PATH}")
 
     dconn = duckdb.connect(str(DUCKDB_PATH), read_only=True)
+    # Khóa hoàn toàn quyền đọc file cục bộ / URL ngoài qua DuckDB replacement scan
+    dconn.execute("SET enable_external_access = false;")
     _last_backend = "duckdb"
     return "duckdb", dconn
 

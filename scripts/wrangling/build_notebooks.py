@@ -24,7 +24,6 @@ def build_notebook_01():
                 "source": [
                     "# 📊 GIAI ĐOẠN 1.1: DATA PROFILING & QUALITY GOVERNANCE\n",
                     "**Dự án**: Vietnam Equity Market Intelligence & Capital Flow Analytics (VN30 Year 2024)\n",
-                    "**Vai trò thực hiện**: Senior Data Analyst / `data-profiler`\n",
                     "\n",
                     "---\n",
                     "## Mục Tiêu Khảo Sát Nghiệp Vụ:\n",
@@ -317,7 +316,6 @@ def build_notebook_02():
                 "source": [
                     "# 🧹 GIAI ĐOẠN 1.2: DATA STANDARDIZATION & TIDY TRANSFORMATION\n",
                     "**Dự án**: Vietnam Equity Market Intelligence & Capital Flow Analytics (VN30 Year 2024)\n",
-                    "**Vai trò thực hiện**: Senior Data Analyst / `data-profiler`\n",
                     "\n",
                     "---\n",
                     "## Mục Tiêu Xử Lý Dữ Liệu:\n",

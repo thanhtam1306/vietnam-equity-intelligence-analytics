@@ -44,7 +44,7 @@ POWERBI_PAGES: List[Dict[str, Any]] = [
         "visuals": "4 KPI Cards (Mua 365.162,68B, Bán 441.809,49B, Bán ròng -76.646,80B + Delta, Tỷ trọng 16,47%); Area Chart lũy kế theo year_month (mốc 0); Tornado Bar Chart Top/Bottom 5; Bảng 30 mã kèm Data Bars; Callout Pháp lý động (TT 68/2024).",
         "key_measures": [
             "Foreign Net Value (Billion VND)",
-            "Foreign Participation Ratio (%)",
+            "Foreign Participation Rate (%)",
             "Cumulative Foreign Net Value (Billion VND)",
             "Is TopBottom 5 Foreign Net",
             "Foreign Net Value Delta (Billion VND)",
@@ -144,7 +144,15 @@ def _parse_tmdl_measures(text: str, source_file: str) -> List[Dict[str, str]]:
                 folder = stripped.split(":", 1)[1].strip()
             elif stripped.startswith("formatString:"):
                 fmt = stripped.split(":", 1)[1].strip()
-            elif stripped.startswith("lineageTag:") or stripped.startswith("annotation "):
+            elif (
+                stripped.startswith("lineageTag:")
+                or stripped.startswith("annotation ")
+                or stripped.startswith("dataCategory:")
+                or stripped.startswith("summarizeBy:")
+                or stripped.startswith("description:")
+                or stripped.startswith("changedProperty")
+                or stripped == "isHidden"
+            ):
                 pass
             else:
                 if stripped or expr_lines:
@@ -257,7 +265,7 @@ def _match_measures(question_lower: str, limit: int = 5) -> List[Dict[str, str]]
         (["drawdown", "lệch đỉnh", "sụt giảm"], ["Stock Drawdown from High (%)"]),
         (["qoq", "tăng trưởng lnst", "7 quý", "bctc"], ["Stock Quarterly Profit QoQ (%)", "History Quarterly Net Profit (Billion VND)", "Selected Fiscal Year", "Selected Quarter"]),
         (["nhúng", "iframe", "web url", "deep-link", "tích hợp"], ["DSS Base URL", "DSS Deep-Link URL", "DSS Embed HTML"]),
-        (["tỷ trọng tham gia", "participation"], ["Foreign Participation Ratio (%)"]),
+        (["tỷ trọng tham gia", "participation"], ["Foreign Participation Rate (%)"]),
         (["tổng gtgd", "thanh khoản", "turnover"], ["Total Turnover (Trillion VND)", "Daily Avg Turnover (Billion VND)"]),
     ]
 
@@ -271,8 +279,10 @@ def _match_measures(question_lower: str, limit: int = 5) -> List[Dict[str, str]]
             seen.add(key)
 
     # 2. Khớp theo nhóm từ khóa nghiệp vụ
+    has_pe_token = re.search(r"(?<![a-z0-9])p/?e(?![a-z0-9])", question_lower) is not None
     for kws, target_names in alias_map:
-        if any(kw in question_lower for kw in kws):
+        matched_kw = any(kw in question_lower for kw in kws) or ("p/e" in kws and has_pe_token)
+        if matched_kw:
             for tname in target_names:
                 item = catalog.get(tname.lower())
                 if item and tname.lower() not in seen:

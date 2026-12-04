@@ -206,7 +206,11 @@ function switchTab(target) {
   document.querySelectorAll(".tab-panel").forEach((p) => {
     p.classList.toggle("active", p.id === `panel-${target}`);
   });
-  document.getElementById("filterBar").style.display = target === "research" ? "flex" : "none";
+  const filterBar = document.getElementById("filterBar");
+  if (filterBar) {
+    // Giữ ẩn thanh lọc trong embed-mode (Power BI đã có Slicer đồng bộ 1 chiều)
+    filterBar.style.display = !state.embedMode && target === "research" ? "flex" : "none";
+  }
   if (target === "research" && state.mainChart) setTimeout(() => state.mainChart.resize(), 50);
   if (target === "simulator") {
     setTimeout(() => {
@@ -327,12 +331,16 @@ function renderTable(columns, records) {
       const val = row[c];
       if (isNumCol[c]) {
         td.className = "num";
-        const num = Number(val);
-        const digits = Number.isInteger(num) ? 0 : (Math.abs(num) < 10 ? 2 : 1);
-        const prefix = SIGNED_COLS.has(c) && num > 0 ? "+" : "";
-        td.textContent = `${prefix}${fmtNum(num, digits)}`;
-        if (SIGNED_COLS.has(c)) {
-          td.classList.add(num >= 0 ? "val-pos" : "val-neg");
+        if (val === null || val === undefined || val === "" || Number.isNaN(Number(val))) {
+          td.textContent = "—";
+        } else {
+          const num = Number(val);
+          const digits = Number.isInteger(num) ? 0 : (Math.abs(num) < 10 ? 2 : 1);
+          const prefix = SIGNED_COLS.has(c) && num > 0 ? "+" : "";
+          td.textContent = `${prefix}${fmtNum(num, digits)}`;
+          if (SIGNED_COLS.has(c)) {
+            td.classList.add(num >= 0 ? "val-pos" : "val-neg");
+          }
         }
       } else {
         const textVal = val === null || val === undefined ? "—" : String(val);
@@ -566,25 +574,44 @@ function renderMainChart(cfg) {
       })),
     };
   } else if (cfg.type === "grouped_bar") {
+    const hasDualAxis = cfg.series.some((s) => s.yAxisIndex === 1);
     option = {
       textStyle,
       tooltip: { ...baseTooltip, trigger: "axis", axisPointer: { type: "shadow" } },
       legend: { bottom: 0, textStyle: { fontSize: 11, color: ct.text } },
-      grid: { left: 16, right: 16, top: 18, bottom: 40, containLabel: true },
+      grid: { left: 16, right: hasDualAxis ? 24 : 16, top: 24, bottom: 40, containLabel: true },
       xAxis: {
         type: "category",
         data: cfg.categories,
         axisLine: { lineStyle: { color: ct.axisLine } },
         axisLabel: { fontSize: 11.5, fontWeight: 600, color: ct.strong },
       },
-      yAxis: {
-        type: "value",
-        splitLine: { lineStyle: { color: ct.splitLine, type: "dashed" } },
-        axisLabel: { fontSize: 11, color: ct.text },
-      },
+      yAxis: hasDualAxis
+        ? [
+            {
+              type: "value",
+              name: cfg.left_axis_name || "",
+              nameTextStyle: { fontSize: 10.5, color: ct.muted },
+              splitLine: { lineStyle: { color: ct.splitLine, type: "dashed" } },
+              axisLabel: { fontSize: 11, color: ct.text },
+            },
+            {
+              type: "value",
+              name: cfg.right_axis_name || "%",
+              nameTextStyle: { fontSize: 10.5, color: ct.muted },
+              splitLine: { show: false },
+              axisLabel: { fontSize: 11, color: ct.text, formatter: "{value}%" },
+            },
+          ]
+        : {
+            type: "value",
+            splitLine: { lineStyle: { color: ct.splitLine, type: "dashed" } },
+            axisLabel: { fontSize: 11, color: ct.text },
+          },
       series: cfg.series.map((s, idx) => ({
         name: s.name,
         type: "bar",
+        yAxisIndex: hasDualAxis ? (s.yAxisIndex || 0) : 0,
         barMaxWidth: 26,
         itemStyle: { color: ct.palette[idx % ct.palette.length], borderRadius: [2, 2, 0, 0] },
         label: { show: true, position: "top", fontSize: 10.5, color: ct.strong, formatter: (p) => fmtNum(p.value, 1) },
@@ -825,22 +852,29 @@ async function clearChatHistory() {
   } catch (_) {}
 }
 
-async function hydrateChatHistory() {
-  // Lớp 1: sessionStorage tại trình duyệt (nhanh, dùng khi không bị sandbox chặn)
-  const localTurns = loadChatHistoryLocal();
-  if (localTurns.length) {
-    restoreChatHistory(localTurns);
-    return;
-  }
-  // Lớp 2: Bộ nhớ phiên tạm dùng chung trên máy chủ (vượt sandbox iframe Power BI khi đổi Slicer)
-  try {
-    const resp = await fetch("/api/chat-history", { credentials: "omit" });
-    if (!resp.ok) return;
-    const data = await resp.json();
-    if (data && data.status === "ok" && Array.isArray(data.history) && data.history.length) {
-      restoreChatHistory(data.history);
+async function copyTextSafe(txt) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(txt);
+      return true;
+    } catch (_) {
+      // Fallback khi chạy trong iframe Power BI (Origin: null) hoặc HTTP
     }
-  } catch (_) {}
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = txt;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch (_) {
+    return false;
+  }
 }
 
 function renderQueryResult(res) {
@@ -949,16 +983,25 @@ async function refreshScopedKpisAndQuery() {
   if (state.currentQuestion) await runQuery(state.currentQuestion, { fromChat: false });
 }
 
-function brandSoftReset(e) {
+async function brandSoftReset(e) {
   if (e && typeof e.preventDefault === "function") e.preventDefault();
   // Reset màn hình chính về Tab 1, xóa bộ lọc & về biểu đồ mặc định
   // TUYỆT ĐỐI giữ nguyên toàn bộ hội thoại & các câu đang hỏi trong khung Chat
   switchTab("research");
+  const hadActiveFilter = ["filterQuarter", "filterSector", "filterTier", "filterTicker"].some(
+    (id) => Boolean(document.getElementById(id).value)
+  );
   ["filterQuarter", "filterSector", "filterTier", "filterTicker"].forEach(
     (id) => (document.getElementById(id).value = "")
   );
-  if (state.initialKpis) renderKpis(state.initialKpis);
-  if (state.initialResult) renderQueryResult(state.initialResult);
+  if (hadActiveFilter || state.hadInitFilters) {
+    state.hadInitFilters = false;
+    state.currentQuestion = "Top 5 mã khối ngoại bán ròng mạnh nhất và tác động của Thông tư 68/2024?";
+    await refreshScopedKpisAndQuery();
+  } else {
+    if (state.initialKpis) renderKpis(state.initialKpis);
+    if (state.initialResult) renderQueryResult(state.initialResult);
+  }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1107,6 +1150,7 @@ function renderSimulation(sim) {
 }
 
 let simTimer = null;
+let simRequestSeq = 0;
 function scheduleSimulation() {
   document.getElementById("lblBank").textContent = `${document.getElementById("slBank").value}%`;
   document.getElementById("lblValue").textContent = `${document.getElementById("slValue").value}%`;
@@ -1115,20 +1159,25 @@ function scheduleSimulation() {
 
   clearTimeout(simTimer);
   simTimer = setTimeout(async () => {
-    const resp = await fetch("/api/simulate", {
-      method: "POST",
-      credentials: "omit",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        w_core_bank: document.getElementById("slBank").value,
-        w_value_nonbank: document.getElementById("slValue").value,
-        w_growth_retail: document.getElementById("slGrowth").value,
-        w_cash: document.getElementById("slCash").value,
-        total_capital_bn: document.getElementById("simCapital").value || 100,
-      }),
-    });
-    const data = await resp.json();
-    if (data.status === "ok") renderSimulation(data.simulation);
+    const reqId = ++simRequestSeq;
+    try {
+      const resp = await fetch("/api/simulate", {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          w_core_bank: document.getElementById("slBank").value,
+          w_value_nonbank: document.getElementById("slValue").value,
+          w_growth_retail: document.getElementById("slGrowth").value,
+          w_cash: document.getElementById("slCash").value,
+          total_capital_bn: document.getElementById("simCapital").value || 100,
+        }),
+      });
+      const data = await resp.json();
+      if (reqId === simRequestSeq && data && data.status === "ok") {
+        renderSimulation(data.simulation);
+      }
+    } catch (_) {}
   }, 160);
 }
 
@@ -1324,10 +1373,11 @@ async function initApp() {
   document.getElementById("btnCopySql").addEventListener("click", async () => {
     const txt = document.getElementById("sqlFull").textContent;
     if (!txt) return;
-    await navigator.clipboard.writeText(txt);
     const btn = document.getElementById("btnCopySql");
-    btn.textContent = "Đã sao chép";
-    setTimeout(() => (btn.textContent = "Sao chép SQL"), 1500);
+    const prevLabel = btn.textContent;
+    const ok = await copyTextSafe(txt);
+    btn.textContent = ok ? "Đã sao chép" : "Không thể sao chép";
+    setTimeout(() => (btn.textContent = prevLabel), 1500);
   });
 
   document.getElementById("btnExportCsv").addEventListener("click", exportCurrentCsv);
@@ -1375,6 +1425,7 @@ async function initApp() {
 
   // Đồng bộ giá trị Slicer truyền từ Power BI vào 4 ô chọn
   const applied = data.applied_filters || {};
+  state.hadInitFilters = Boolean(applied.quarter || applied.sector || applied.market_cap_tier || applied.ticker);
   const setSelectIfValid = (id, val) => {
     if (!val) return;
     const sel = document.getElementById(id);

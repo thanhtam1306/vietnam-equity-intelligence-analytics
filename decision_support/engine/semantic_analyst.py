@@ -42,8 +42,8 @@ class SemanticEquityAnalyst:
 
     def __init__(self) -> None:
         self.api_key = os.getenv("GEMINI_API_KEY", "").strip()
-        self.model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
-        fallback_env = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite").strip()
+        self.model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+        fallback_env = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.0-flash").strip()
         self.model_chain: List[str] = [self.model_name]
         if fallback_env and fallback_env not in self.model_chain:
             self.model_chain.append(fallback_env)
@@ -51,6 +51,7 @@ class SemanticEquityAnalyst:
         self.client = None
         self._llm_cache: Dict[Tuple[str, Tuple[Tuple[str, str], ...]], Tuple[float, str, pd.DataFrame]] = {}
         self._cache_ttl = 300.0  # 5 phút tránh tốn token khi hỏi lặp câu giống hệt
+        self._max_cache_entries = 64
 
         if self.api_key and self.api_key != "your_gemini_api_key_here":
             try:
@@ -136,6 +137,9 @@ Chỉ trả về mã SQL thuần, không markdown fence, không giải thích.
                 return None
             try:
                 df = execute_query(clean_sql, use_guardrails=False)
+                if len(self._llm_cache) >= self._max_cache_entries:
+                    oldest = min(self._llm_cache.items(), key=lambda item: item[1][0])[0]
+                    self._llm_cache.pop(oldest, None)
                 self._llm_cache[cache_key] = (time.monotonic(), clean_sql, df.copy())
                 return clean_sql, df
             except Exception as exc:

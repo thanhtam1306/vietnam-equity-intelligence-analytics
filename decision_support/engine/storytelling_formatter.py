@@ -139,10 +139,23 @@ def build_summary_note(intent: QueryIntent, df: pd.DataFrame) -> Dict[str, Any]:
     if code == "SECTOR_ROTATION":
         quarters = sorted(df["quy"].unique().tolist())
         q_first, q_last = quarters[0], quarters[-1]
-        first_map = df[df["quy"] == q_first].set_index("nganh")["ty_trong_quy_pct"].to_dict()
         last_df = df[df["quy"] == q_last].copy()
-        last_df["delta"] = last_df["nganh"].map(lambda s: last_df.loc[last_df["nganh"] == s, "ty_trong_quy_pct"].values[0] - first_map.get(s, 0.0))
         top_latest = last_df.sort_values("ty_trong_quy_pct", ascending=False).iloc[0]
+        if len(quarters) < 2:
+            top3 = ", ".join(
+                f"{r['nganh']} ({_fmt(r['ty_trong_quy_pct'])}%)"
+                for _, r in last_df.sort_values("ty_trong_quy_pct", ascending=False).head(3).iterrows()
+            )
+            return {
+                "title": f"Cơ cấu tỷ trọng ngành tại {q_last}",
+                "policy_refs": refs,
+                "bullets": [
+                    {"label": "Kết quả chính", "text": f"Tại {q_last}, Top 3 nhóm ngành dẫn đầu thanh khoản: {top3}."},
+                    {"label": "Lưu ý so sánh", "text": f"Đang lọc duy nhất 1 quý ({q_last}) nên chưa thể đo mức dịch chuyển giữa các quý; hãy chọn 'Kỳ: Tất cả' để xem luân chuyển qua 5 quý."},
+                ],
+            }
+        first_map = df[df["quy"] == q_first].set_index("nganh")["ty_trong_quy_pct"].to_dict()
+        last_df["delta"] = last_df["nganh"].map(lambda s: last_df.loc[last_df["nganh"] == s, "ty_trong_quy_pct"].values[0] - first_map.get(s, 0.0))
         gainer = last_df.sort_values("delta", ascending=False).iloc[0]
         loser = last_df.sort_values("delta", ascending=True).iloc[0]
         return {
@@ -155,8 +168,8 @@ def build_summary_note(intent: QueryIntent, df: pd.DataFrame) -> Dict[str, Any]:
         }
 
     if code == "VALUATION_MATRIX":
-        med_pe = df["pe"].median()
-        med_roe = df["roe_pct"].median()
+        med_pe = float(df["_med_pe"].iloc[0]) if "_med_pe" in df.columns and pd.notna(df["_med_pe"].iloc[0]) else float(df["pe"].median())
+        med_roe = float(df["_med_roe"].iloc[0]) if "_med_roe" in df.columns and pd.notna(df["_med_roe"].iloc[0]) else float(df["roe_pct"].median())
         ky_latest = df["ky_bctc"].max() if "ky_bctc" in df.columns else ""
         val_group = df[df["phan_nhom"] == "P/E thấp, ROE cao"].sort_values("roe_pct", ascending=False)
         val_list = ", ".join(
@@ -249,19 +262,35 @@ def build_summary_note(intent: QueryIntent, df: pd.DataFrame) -> Dict[str, Any]:
 
     if code == "TICKER_PROFILE":
         tk = intent.entities.ticker or ""
-        tot_t = df["gtgd_nghin_ty"].sum()
-        tot_f = df["rong_ngoai_ty"].sum()
-        first_p = float(df.iloc[0]["gia_tb"])
-        last_p = float(df.iloc[-1]["gia_tb"])
-        chg_pct = ((last_p - first_p) / first_p * 100.0) if first_p else 0.0
+        first_row = df.iloc[0]
+        tot_t = float(first_row["_exact_total_gtgd"]) if "_exact_total_gtgd" in df.columns and pd.notna(first_row["_exact_total_gtgd"]) else float(df["gtgd_nghin_ty"].sum())
+        tot_f = float(first_row["_exact_total_foreign"]) if "_exact_total_foreign" in df.columns and pd.notna(first_row["_exact_total_foreign"]) else float(df["rong_ngoai_ty"].sum())
+        last_close = float(first_row["_last_close_price"]) if "_last_close_price" in df.columns and pd.notna(first_row["_last_close_price"]) else float(df.iloc[-1]["gia_tb"])
+        if "_period_return_pct" in df.columns and pd.notna(first_row["_period_return_pct"]):
+            chg_pct = float(first_row["_period_return_pct"])
+        else:
+            first_p = float(df.iloc[0]["gia_tb"])
+            last_p = float(df.iloc[-1]["gia_tb"])
+            chg_pct = ((last_p - first_p) / first_p * 100.0) if first_p else 0.0
         peak_m = df.loc[df["gtgd_nghin_ty"].idxmax()]
+        bullets = [
+            {"label": "Giá & Thanh khoản", "text": f"Trong {len(df)} tháng: tổng GTGD đạt {_fmt(tot_t)} nghìn tỷ (đỉnh tháng {peak_m['thang']}: {_fmt(peak_m['gtgd_nghin_ty'])} nghìn tỷ); giá đóng cửa chốt kỳ {_fmt(last_close, 0)} VND (lợi suất kỳ {'+' if chg_pct > 0 else ''}{_fmt(chg_pct)}%)."},
+            {"label": "Dòng tiền ngoại", "text": f"Lũy kế khối ngoại giao dịch ròng ở {tk}: {'+' if tot_f > 0 else ''}{_fmt(tot_f, 1)} tỷ VND."},
+        ]
+        if "_ky_bctc" in df.columns and pd.notna(first_row["_ky_bctc"]):
+            pe_txt = f"{_fmt(first_row['_pe'])}x" if pd.notna(first_row.get("_pe")) and float(first_row["_pe"]) > 0 else "—"
+            pb_txt = f"{_fmt(first_row['_pb'])}x" if pd.notna(first_row.get("_pb")) and float(first_row["_pb"]) > 0 else "—"
+            roe_txt = f"{_fmt(first_row['_roe_pct'])}%" if pd.notna(first_row.get("_roe_pct")) else "—"
+            bullets.append(
+                {
+                    "label": f"Định giá (BCTC {first_row['_ky_bctc']})",
+                    "text": f"P/E: {pe_txt} · P/B: {pb_txt} · ROE: {roe_txt}.",
+                }
+            )
         return {
-            "title": f"Hồ sơ giao dịch — {tk}{scope_txt}",
+            "title": f"Hồ sơ giao dịch & định giá — {tk}{scope_txt}",
             "policy_refs": refs,
-            "bullets": [
-                {"label": "Giá & Thanh khoản", "text": f"Trong {len(df)} tháng: tổng GTGD đạt {_fmt(tot_t)} nghìn tỷ (đỉnh tháng {peak_m['thang']}: {_fmt(peak_m['gtgd_nghin_ty'])} nghìn tỷ); giá TB tháng gần nhất {_fmt(last_p, 0)} VND ({'+' if chg_pct > 0 else ''}{_fmt(chg_pct)}% so với tháng {df.iloc[0]['thang']})."},
-                {"label": "Dòng tiền ngoại", "text": f"Lũy kế khối ngoại giao dịch ròng ở {tk}: {'+' if tot_f > 0 else ''}{_fmt(tot_f, 1)} tỷ VND."},
-            ],
+            "bullets": bullets,
         }
 
     # Mặc định: TOP_TURNOVER hoặc FREEFORM_AI
@@ -272,8 +301,14 @@ def build_summary_note(intent: QueryIntent, df: pd.DataFrame) -> Dict[str, Any]:
             f"{i+1}. {r['ma_cp']} ({_fmt(r['gtgd_nghin_ty'])} nghìn tỷ)"
             for i, (_, r) in enumerate(df.head(show_n).iterrows())
         )
+        top_shown_share = df.head(show_n)["ty_trong_pct"].sum() if "ty_trong_pct" in df.columns else None
         sum_share = df["ty_trong_pct"].sum() if "ty_trong_pct" in df.columns else None
-        share_txt = f" — chiếm {_fmt(sum_share)}% tổng GTGD nhóm đang lọc" if sum_share is not None else ""
+        if top_shown_share is not None and len(df) > show_n:
+            share_txt = f" — riêng Top {show_n} chiếm {_fmt(top_shown_share)}% (toàn bộ Top {len(df)} trong bảng chiếm {_fmt(sum_share)}% tổng GTGD nhóm đang lọc)"
+        elif top_shown_share is not None:
+            share_txt = f" — chiếm {_fmt(top_shown_share)}% tổng GTGD nhóm đang lọc"
+        else:
+            share_txt = ""
         bullets = [
             {"label": "Kết quả chính", "text": f"{top_list}{share_txt}."},
         ]
@@ -344,14 +379,16 @@ def build_chart_config(intent: QueryIntent, df: pd.DataFrame) -> Dict[str, Any]:
         }
 
     if code == "VALUATION_MATRIX" and {"pe", "roe_pct", "ma_cp"}.issubset(df.columns):
+        med_x = float(df["_med_pe"].iloc[0]) if "_med_pe" in df.columns and pd.notna(df["_med_pe"].iloc[0]) else float(df["pe"].median())
+        med_y = float(df["_med_roe"].iloc[0]) if "_med_roe" in df.columns and pd.notna(df["_med_roe"].iloc[0]) else float(df["roe_pct"].median())
         return {
             "type": "scatter",
             "title": "Ma trận định giá P/E và ROE (%)",
             "subtitle": "Đường nét đứt thể hiện trung vị P/E và trung vị ROE",
             "x_label": "P/E (lần)",
             "y_label": "ROE (%)",
-            "median_x": round(float(df["pe"].median()), 2),
-            "median_y": round(float(df["roe_pct"].median()), 2),
+            "median_x": round(med_x, 2),
+            "median_y": round(med_y, 2),
             "points": [
                 {
                     "ticker": str(r["ma_cp"]),
@@ -442,20 +479,25 @@ def build_chart_config(intent: QueryIntent, df: pd.DataFrame) -> Dict[str, Any]:
         return {
             "type": "grouped_bar",
             "title": f"So sánh đa chỉ tiêu ({', '.join(tickers_list)})",
-            "subtitle": "Đối chiếu GTGD (nghìn tỷ), ROE (%) và Lợi suất kỳ (%)",
-            "unit": "Đa chỉ tiêu",
+            "subtitle": "Trục trái: GTGD (nghìn tỷ)  •  Trục phải: ROE (%) & Lợi suất kỳ (%)",
+            "unit": "Trục kép: nghìn tỷ / %",
+            "left_axis_name": "nghìn tỷ",
+            "right_axis_name": "%",
             "categories": tickers_list,
             "series": [
                 {
                     "name": "GTGD (nghìn tỷ)",
+                    "yAxisIndex": 0,
                     "values": [round(float(x or 0), 2) for x in df["gtgd_nghin_ty"].tolist()],
                 },
                 {
                     "name": "ROE (%)",
+                    "yAxisIndex": 1,
                     "values": [round(float(x or 0), 2) for x in df["roe_pct"].fillna(0).tolist()],
                 },
                 {
                     "name": "Lợi suất kỳ (%)",
+                    "yAxisIndex": 1,
                     "values": [round(float(x or 0), 2) for x in df["loi_suat_ky_pct"].fillna(0).tolist()],
                 },
             ],
