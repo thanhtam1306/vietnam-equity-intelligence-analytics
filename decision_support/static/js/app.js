@@ -759,6 +759,7 @@ async function runQuery(question, opts = {}) {
   try {
     const resp = await fetch("/api/investigate", {
       method: "POST",
+      credentials: "omit",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         question: q,
@@ -787,6 +788,7 @@ async function refreshScopedKpisAndQuery() {
   const filters = getFilters();
   const resp = await fetch("/api/kpis", {
     method: "POST",
+    credentials: "omit",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ filters }),
   });
@@ -963,6 +965,7 @@ function scheduleSimulation() {
   simTimer = setTimeout(async () => {
     const resp = await fetch("/api/simulate", {
       method: "POST",
+      credentials: "omit",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         w_core_bank: document.getElementById("slBank").value,
@@ -1177,7 +1180,7 @@ async function initApp() {
     if (v) initQuery.set(k, v);
   });
   const initUrl = initQuery.toString() ? `/api/init?${initQuery.toString()}` : "/api/init";
-  const resp = await fetch(initUrl);
+  const resp = await fetch(initUrl, { credentials: "omit" });
   const data = await resp.json();
 
   const h = data.health || {};

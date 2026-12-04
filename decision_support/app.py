@@ -33,11 +33,22 @@ app.config["TEMPLATES_AUTO_RELOAD"] = True
 app.jinja_env.auto_reload = True
 
 
+@app.before_request
+def handle_cors_preflight():
+    """Xử lý preflight OPTIONS khi ứng dụng chạy trong iframe sandbox (Origin: null) của Power BI."""
+    if request.method == "OPTIONS":
+        return ("", 204)
+
+
 @app.after_request
 def allow_powerbi_iframe(response):
-    """Cho phép nhúng ứng dụng vào iframe của Power BI Desktop (ms-pbi://) và Power BI Service."""
+    """Cho phép nhúng iframe và gọi API từ Power BI Desktop (ms-pbi://, Origin: null) & Power BI Service."""
     response.headers.pop("X-Frame-Options", None)
     response.headers.pop("Content-Security-Policy", None)
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Accept"
+    response.headers["Access-Control-Max-Age"] = "86400"
     return response
 
 

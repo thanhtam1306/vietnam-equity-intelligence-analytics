@@ -51,6 +51,12 @@ def test_flask_allows_iframe_and_syncs_url_filters():
     assert r_home.status_code == 200
     assert "X-Frame-Options" not in r_home.headers
     assert "Content-Security-Policy" not in r_home.headers
+    assert r_home.headers.get("Access-Control-Allow-Origin") == "*"
+
+    r_opt = client.options("/api/investigate", headers={"Origin": "null"})
+    assert r_opt.status_code == 204
+    assert r_opt.headers.get("Access-Control-Allow-Origin") == "*"
+    assert "POST" in r_opt.headers.get("Access-Control-Allow-Methods", "")
 
     r_init = client.get("/api/init?quarter=2025-Q4&ticker=VCB&page=chi_tiet_cp")
     assert r_init.status_code == 200
