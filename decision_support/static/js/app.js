@@ -646,13 +646,13 @@ function updateChatBadge() {
   badge.classList.toggle("hidden", count === 0);
 }
 
-function appendChatTurn(question, res) {
+function startChatTurn(question) {
   const box = document.getElementById("chatMessages");
   const empty = document.getElementById("chatEmpty");
   if (empty) empty.classList.add("hidden");
 
   const idx = state.chatHistory.length;
-  state.chatHistory.push({ question, result: res });
+  state.chatHistory.push({ question, result: null });
   updateChatBadge();
 
   const wrap = document.createElement("div");
@@ -664,7 +664,33 @@ function appendChatTurn(question, res) {
   wrap.appendChild(userDiv);
 
   const replyDiv = document.createElement("div");
-  replyDiv.className = "chat-msg-reply";
+  replyDiv.className = "chat-msg-reply chat-msg-loading";
+  const loadingRow = document.createElement("div");
+  loadingRow.className = "chat-typing";
+  const label = document.createElement("span");
+  label.textContent = "Đang phân tích dữ liệu";
+  const dots = document.createElement("span");
+  dots.className = "chat-typing-dots";
+  dots.innerHTML = "<span></span><span></span><span></span>";
+  loadingRow.appendChild(label);
+  loadingRow.appendChild(dots);
+  replyDiv.appendChild(loadingRow);
+
+  wrap.appendChild(replyDiv);
+  box.appendChild(wrap);
+  box.scrollTop = box.scrollHeight;
+  return { idx, replyDiv };
+}
+
+function finishChatTurn(pendingTurn, res) {
+  const box = document.getElementById("chatMessages");
+  const { idx, replyDiv } = pendingTurn;
+  if (state.chatHistory[idx]) {
+    state.chatHistory[idx].result = res;
+  }
+
+  replyDiv.classList.remove("chat-msg-loading");
+  replyDiv.innerHTML = "";
 
   if (res.status !== "ok") {
     replyDiv.textContent = `Không truy vấn được: ${res.error_message || "Lỗi không xác định"}`;
@@ -702,9 +728,7 @@ function appendChatTurn(question, res) {
     replyDiv.appendChild(metaRow);
   }
 
-  wrap.appendChild(replyDiv);
-  box.appendChild(wrap);
-  box.scrollTop = box.scrollHeight;
+  if (box) box.scrollTop = box.scrollHeight;
 }
 
 function renderQueryResult(res) {
@@ -752,9 +776,14 @@ async function runQuery(question, opts = {}) {
   if (!q) return;
   const fromChat = Boolean(opts.fromChat);
   const sendBtn = document.getElementById("btnSendChat");
-  if (fromChat && sendBtn) {
-    sendBtn.disabled = true;
-    sendBtn.textContent = "...";
+  let pendingTurn = null;
+  if (fromChat) {
+    // Hiển thị câu hỏi của người dùng ngay lập tức + trạng thái đang trả lời
+    pendingTurn = startChatTurn(q);
+    if (sendBtn) {
+      sendBtn.disabled = true;
+      sendBtn.textContent = "...";
+    }
   }
   try {
     const resp = await fetch("/api/investigate", {
@@ -769,10 +798,10 @@ async function runQuery(question, opts = {}) {
       }),
     });
     const data = await resp.json();
-    if (fromChat) {
+    if (fromChat && pendingTurn) {
       // Chỉ hiển thị câu trả lời trong khung Chat; không tự đổi biểu đồ ngoài
       // Người dùng chủ động bấm "Xem trên biểu đồ →" mới cập nhật màn hình chính
-      appendChatTurn(q, data);
+      finishChatTurn(pendingTurn, data);
     } else {
       renderQueryResult(data);
     }
@@ -781,8 +810,8 @@ async function runQuery(question, opts = {}) {
       status: "error",
       error_message: `Không kết nối được máy chủ phân tích (${err && err.message ? err.message : "lỗi mạng"}).`,
     };
-    if (fromChat) {
-      appendChatTurn(q, errRes);
+    if (fromChat && pendingTurn) {
+      finishChatTurn(pendingTurn, errRes);
     } else {
       renderQueryResult(errRes);
     }
