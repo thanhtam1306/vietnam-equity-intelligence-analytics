@@ -37,7 +37,7 @@ DB_BACKEND_PREF = os.getenv("DB_BACKEND", "duckdb").strip().lower()
 PG_HOST = os.getenv("PGHOST", "localhost")
 PG_PORT = os.getenv("PGPORT", "5432")
 PG_USER = os.getenv("PGUSER", "postgres")
-PG_PASS = os.getenv("PGPASSWORD", "123456")
+PG_PASS = os.getenv("PGPASSWORD", "")
 PG_NAME = os.getenv("PGDATABASE", "vietnam_equity")
 
 _pg_pool = None

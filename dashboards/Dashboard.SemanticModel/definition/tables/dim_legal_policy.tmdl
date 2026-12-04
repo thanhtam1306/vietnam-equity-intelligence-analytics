@@ -1,0 +1,90 @@
+table dim_legal_policy
+	lineageTag: 274fc3fb-f074-4529-98dd-e3ae531b1457
+
+	column policy_id
+		dataType: string
+		lineageTag: dd85824c-d38e-4c06-8f1b-4326aa6965be
+		summarizeBy: none
+		sourceColumn: policy_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column document_number
+		dataType: string
+		lineageTag: 23a6e311-2cef-4aa4-92bc-94a70534a3d8
+		summarizeBy: none
+		sourceColumn: document_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column legal_type
+		dataType: string
+		lineageTag: 10aa4500-810f-431d-80d5-4ca8d51f9d35
+		summarizeBy: none
+		sourceColumn: legal_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column issuing_authority
+		dataType: string
+		lineageTag: b1ef5a8f-cb4d-4cd8-96b1-e7b3aa7c23f4
+		summarizeBy: none
+		sourceColumn: issuing_authority
+
+		annotation SummarizationSetBy = Automatic
+
+	column effective_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a83f74fc-18f2-440f-b3e9-5ed18e3fe92d
+		summarizeBy: none
+		sourceColumn: effective_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column policy_title
+		dataType: string
+		lineageTag: ebc95624-6fe2-4ff5-92af-ca5214718921
+		summarizeBy: none
+		sourceColumn: policy_title
+
+		annotation SummarizationSetBy = Automatic
+
+	column target_domain
+		dataType: string
+		lineageTag: 05d25a2a-676a-4ce3-9b8e-2eff3e2f62f0
+		summarizeBy: none
+		sourceColumn: target_domain
+
+		annotation SummarizationSetBy = Automatic
+
+	column linked_fact_table
+		dataType: string
+		lineageTag: 6744fc88-e581-48b7-a1f9-462224cf87d7
+		summarizeBy: none
+		sourceColumn: linked_fact_table
+
+		annotation SummarizationSetBy = Automatic
+
+	column core_regulation_summary
+		dataType: string
+		lineageTag: bf5f4df9-770b-4bf6-a7a2-0cfd8730377b
+		summarizeBy: none
+		sourceColumn: core_regulation_summary
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_legal_policy = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("C:\vietnam-equity-intelligence-analytics\data\processed\dim_legal_policy.csv"),[Delimiter=",", Columns=9, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"policy_id", type text}, {"document_number", type text}, {"legal_type", type text}, {"issuing_authority", type text}, {"effective_date", type date}, {"policy_title", type text}, {"target_domain", type text}, {"linked_fact_table", type text}, {"core_regulation_summary", type text}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

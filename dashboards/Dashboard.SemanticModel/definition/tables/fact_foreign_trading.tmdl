@@ -1,0 +1,81 @@
+table fact_foreign_trading
+	lineageTag: 0222e68d-cb61-45c0-bcb3-acaf6ebbd056
+
+	column trading_date
+		dataType: dateTime
+		isHidden
+		formatString: Long Date
+		lineageTag: b19494ed-219d-4ca6-b2bb-5e600b79efa7
+		summarizeBy: none
+		sourceColumn: trading_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column ticker
+		dataType: string
+		isHidden
+		lineageTag: bde4c831-fb2d-443e-94c1-0da84304df78
+		summarizeBy: none
+		sourceColumn: ticker
+
+		annotation SummarizationSetBy = Automatic
+
+	column foreign_buy_volume
+		dataType: int64
+		formatString: 0
+		lineageTag: ee83f508-ef64-4238-9af8-679bbf159964
+		summarizeBy: sum
+		sourceColumn: foreign_buy_volume
+
+		annotation SummarizationSetBy = Automatic
+
+	column foreign_sell_volume
+		dataType: int64
+		formatString: 0
+		lineageTag: f066efc4-cad8-4265-b435-b7082c5d0e6c
+		summarizeBy: sum
+		sourceColumn: foreign_sell_volume
+
+		annotation SummarizationSetBy = Automatic
+
+	column foreign_buy_value_vnd
+		dataType: int64
+		formatString: 0
+		lineageTag: 40029f0e-1ee0-48f3-920a-4ef21f11e50e
+		summarizeBy: sum
+		sourceColumn: foreign_buy_value_vnd
+
+		annotation SummarizationSetBy = Automatic
+
+	column foreign_sell_value_vnd
+		dataType: int64
+		formatString: 0
+		lineageTag: 5efea81f-1d54-44b8-9ec2-f7f48469ebc3
+		summarizeBy: sum
+		sourceColumn: foreign_sell_value_vnd
+
+		annotation SummarizationSetBy = Automatic
+
+	column foreign_net_value_vnd
+		dataType: int64
+		formatString: 0
+		lineageTag: ce343459-f7a8-4f4d-b97c-c535d7528a24
+		summarizeBy: sum
+		sourceColumn: foreign_net_value_vnd
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_foreign_trading = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("C:\vietnam-equity-intelligence-analytics\data\processed\fact_foreign_trading.csv"),[Delimiter=",", Columns=7, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"trading_date", type date}, {"ticker", type text}, {"foreign_buy_volume", Int64.Type}, {"foreign_sell_volume", Int64.Type}, {"foreign_buy_value_vnd", Int64.Type}, {"foreign_sell_value_vnd", Int64.Type}, {"foreign_net_value_vnd", Int64.Type}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

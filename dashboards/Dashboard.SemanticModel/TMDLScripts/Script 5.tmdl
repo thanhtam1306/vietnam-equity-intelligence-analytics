@@ -1,0 +1,67 @@
+createOrReplace
+
+	ref table _Measures
+
+		measure 'DSS Base URL' =
+				// Đổi sang URL HTTPS (Render / Cloudflare Tunnel) khi nhúng iframe trên Power BI Desktop/Service
+				"http://localhost:8501"
+			displayFolder: 10. Web DSS Integration
+
+		measure 'DSS Deep-Link URL' =
+				VAR BaseUrl = [DSS Base URL]
+				VAR SelQuarter = IF(HASONEVALUE(dim_date[year_quarter]), SELECTEDVALUE(dim_date[year_quarter]), BLANK())
+				VAR SelSectorRaw = IF(HASONEVALUE(dim_sector[sector_name_vn]), SELECTEDVALUE(dim_sector[sector_name_vn]), BLANK())
+				VAR SelTierRaw = IF(HASONEVALUE(dim_company[market_cap_tier]), SELECTEDVALUE(dim_company[market_cap_tier]), BLANK())
+				VAR SelTicker = IF(HASONEVALUE(dim_company[ticker]), SELECTEDVALUE(dim_company[ticker]), BLANK())
+				VAR SelSector =
+				    IF(
+				        NOT(ISBLANK(SelSectorRaw)),
+				        SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SelSectorRaw, "%", "%25"), "&", "%26"), " ", "%20"),
+				        BLANK()
+				    )
+				VAR SelTier =
+				    IF(
+				        NOT(ISBLANK(SelTierRaw)),
+				        SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SelTierRaw, "%", "%25"), "&", "%26"), " ", "%20"),
+				        BLANK()
+				    )
+				VAR P1 = IF(NOT(ISBLANK(SelQuarter)), "quarter=" & SelQuarter, "")
+				VAR P2 = IF(NOT(ISBLANK(SelSector)), "sector=" & SelSector, "")
+				VAR P3 = IF(NOT(ISBLANK(SelTier)), "market_cap_tier=" & SelTier, "")
+				VAR P4 = IF(NOT(ISBLANK(SelTicker)), "ticker=" & SelTicker, "")
+				VAR Q12 = IF(P1 <> "" && P2 <> "", P1 & "&" & P2, P1 & P2)
+				VAR Q123 = IF(Q12 <> "" && P3 <> "", Q12 & "&" & P3, Q12 & P3)
+				VAR QueryStr = IF(Q123 <> "" && P4 <> "", Q123 & "&" & P4, Q123 & P4)
+				RETURN
+				    IF(QueryStr <> "", BaseUrl & "/?" & QueryStr, BaseUrl & "/")
+			dataCategory: WebUrl
+			displayFolder: 10. Web DSS Integration
+
+		measure 'DSS Embed HTML' =
+				VAR DeepUrl = [DSS Deep-Link URL]
+				VAR Sep = IF(CONTAINSSTRING(DeepUrl, "?"), "&", "?")
+				VAR EmbedUrl = DeepUrl & Sep & "embed=1&theme=light&page=tro_ly_web"
+				RETURN
+				    "<div style='width:100%;height:100vh;margin:0;padding:0;overflow:hidden;background:#F4F6F8;'>"
+				    & "<iframe src='" & EmbedUrl & "' "
+				    & "style='width:100%;height:100%;border:none;display:block;' "
+				    & "allow='clipboard-write' "
+				    & "title='VN30 Analytics Decision Support'></iframe>"
+				    & "</div>"
+			displayFolder: 10. Web DSS Integration
+
+		measure 'DSS Sync Context Label' =
+				VAR SelQuarter = IF(HASONEVALUE(dim_date[year_quarter]), SELECTEDVALUE(dim_date[year_quarter]), BLANK())
+				VAR SelSector = IF(HASONEVALUE(dim_sector[sector_name_vn]), SELECTEDVALUE(dim_sector[sector_name_vn]), BLANK())
+				VAR SelTier = IF(HASONEVALUE(dim_company[market_cap_tier]), SELECTEDVALUE(dim_company[market_cap_tier]), BLANK())
+				VAR SelTicker = IF(HASONEVALUE(dim_company[ticker]), SELECTEDVALUE(dim_company[ticker]), BLANK())
+				VAR Ctx1 = IF(NOT(ISBLANK(SelQuarter)), SelQuarter, "")
+				VAR Ctx2 = IF(NOT(ISBLANK(SelSector)), SelSector, "")
+				VAR Ctx3 = IF(NOT(ISBLANK(SelTier)), SelTier, "")
+				VAR Ctx4 = IF(NOT(ISBLANK(SelTicker)), SelTicker, "")
+				VAR S12 = IF(Ctx1 <> "" && Ctx2 <> "", Ctx1 & " · " & Ctx2, Ctx1 & Ctx2)
+				VAR S123 = IF(S12 <> "" && Ctx3 <> "", S12 & " · " & Ctx3, S12 & Ctx3)
+				VAR AllCtx = IF(S123 <> "" && Ctx4 <> "", S123 & " · " & Ctx4, S123 & Ctx4)
+				RETURN
+				    "Ngữ cảnh đồng bộ sang Web: " & IF(AllCtx <> "", AllCtx, "Toàn bộ VN30 (5 quý)")
+			displayFolder: 10. Web DSS Integration

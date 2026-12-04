@@ -1,0 +1,118 @@
+table fact_financial_ratios
+	lineageTag: 1ac86616-2da9-4748-b2b2-b592dd63810f
+
+	column fiscal_year
+		dataType: int64
+		formatString: 0
+		lineageTag: e8a5a40a-6e78-4954-9ec0-3f2d916327b8
+		summarizeBy: none
+		sourceColumn: fiscal_year
+
+		annotation SummarizationSetBy = User
+
+	column quarter
+		dataType: string
+		lineageTag: 2a3473ab-cd1a-434f-a718-599305afbb37
+		summarizeBy: none
+		sourceColumn: quarter
+
+		annotation SummarizationSetBy = Automatic
+
+	column ticker
+		dataType: string
+		isHidden
+		lineageTag: 11ba69ae-36a6-4af8-a4fa-885ef109614f
+		summarizeBy: none
+		sourceColumn: ticker
+
+		annotation SummarizationSetBy = Automatic
+
+	column revenue_billion_vnd
+		dataType: int64
+		formatString: 0
+		lineageTag: 632cfe4d-19b8-40d2-b91d-377ccbdd45ec
+		summarizeBy: sum
+		sourceColumn: revenue_billion_vnd
+
+		annotation SummarizationSetBy = Automatic
+
+	column net_profit_billion_vnd
+		dataType: int64
+		formatString: 0
+		lineageTag: 7199bea3-a9ea-40d1-b263-7b23aabdda32
+		summarizeBy: sum
+		sourceColumn: net_profit_billion_vnd
+
+		annotation SummarizationSetBy = Automatic
+
+	column net_profit_margin_pct
+		dataType: double
+		lineageTag: c771cda2-cfb6-481f-a66d-7e97d7122794
+		summarizeBy: sum
+		sourceColumn: net_profit_margin_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column pe_ratio
+		dataType: double
+		lineageTag: 4ad4ad2b-3fbc-4fe3-b89f-72ebc504d620
+		summarizeBy: sum
+		sourceColumn: pe_ratio
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column pb_ratio
+		dataType: double
+		lineageTag: 03a784d3-7bbf-47c8-88fc-797c19dc8f0e
+		summarizeBy: sum
+		sourceColumn: pb_ratio
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column roe_pct
+		dataType: double
+		lineageTag: f09bf351-e285-4d0e-aa83-75e665fda905
+		summarizeBy: sum
+		sourceColumn: roe_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column roa_pct
+		dataType: double
+		lineageTag: 56d983ba-5027-4b25-8dc8-e619cf27d7c5
+		summarizeBy: sum
+		sourceColumn: roa_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column market_cap_billion_vnd
+		dataType: int64
+		formatString: 0
+		lineageTag: 0907f890-03f0-4b75-b416-ecdec0371777
+		summarizeBy: sum
+		sourceColumn: market_cap_billion_vnd
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_financial_ratios = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("C:\vietnam-equity-intelligence-analytics\data\processed\fact_financial_ratios.csv"),[Delimiter=",", Columns=11, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"fiscal_year", Int64.Type}, {"quarter", type text}, {"ticker", type text}, {"revenue_billion_vnd", Int64.Type}, {"net_profit_billion_vnd", Int64.Type}, {"net_profit_margin_pct", type number}, {"pe_ratio", type number}, {"pb_ratio", type number}, {"roe_pct", type number}, {"roa_pct", type number}, {"market_cap_billion_vnd", Int64.Type}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

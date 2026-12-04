@@ -432,7 +432,7 @@ def sync_postgresql():
         return False
 
     env = os.environ.copy()
-    env["PGPASSWORD"] = "123456"
+    env["PGPASSWORD"] = os.getenv("PGPASSWORD", "")
 
     ddl_path = os.path.join(BASE_DIR, "warehouse", "schema", "star_schema.sql")
     import_path = os.path.join(BASE_DIR, "warehouse", "import_csv.sql")

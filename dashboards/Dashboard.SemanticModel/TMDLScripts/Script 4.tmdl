@@ -1,0 +1,129 @@
+createOrReplace
+
+	ref table _Measures
+
+		measure 'Is TopBottom 5 Foreign Net' =
+				VAR CurrVal = [Foreign Net Value (Billion VND)]
+				VAR TopRank =
+				    RANKX(
+				        ALLSELECTED(dim_company[ticker]),
+				        [Foreign Net Value (Billion VND)],
+				        ,
+				        DESC,
+				        DENSE
+				    )
+				VAR BottomRank =
+				    RANKX(
+				        ALLSELECTED(dim_company[ticker]),
+				        [Foreign Net Value (Billion VND)],
+				        ,
+				        ASC,
+				        DENSE
+				    )
+				RETURN
+				    IF(
+				        NOT(ISBLANK(CurrVal)) && (TopRank <= 5 || BottomRank <= 5),
+				        1,
+				        0
+				    )
+			formatString: 0
+			displayFolder: 02. Foreign Smart Money Flows
+
+		measure 'Cumulative Return (%)' =
+				AVERAGEX(
+				    VALUES(dim_company[ticker]),
+				    VAR MinD = CALCULATE(MIN(fact_daily_trading[trading_date]), fact_daily_trading[close_price] > 0)
+				    VAR MaxD = CALCULATE(MAX(fact_daily_trading[trading_date]), fact_daily_trading[close_price] > 0)
+				    VAR FirstPrice = CALCULATE(AVERAGE(fact_daily_trading[close_price]), fact_daily_trading[trading_date] = MinD)
+				    VAR LastPrice = CALCULATE(AVERAGE(fact_daily_trading[close_price]), fact_daily_trading[trading_date] = MaxD)
+				    RETURN
+				        IF(
+				            NOT(ISBLANK(FirstPrice)) && NOT(ISBLANK(LastPrice)) && FirstPrice > 0,
+				            DIVIDE((LastPrice - FirstPrice) * 100.0, FirstPrice, BLANK()),
+				            BLANK()
+				        )
+				)
+			formatString: +0.00"%";-0.00"%";0.00"%"
+			displayFolder: 05. Technical Indicators & Momentum
+
+		measure 'Dynamic Banner P1' =
+				"THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM (VN30) - TỔNG QUAN THANH KHOẢN"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Daily Avg Turnover Delta (%)' =
+				VAR SelectedQtrs = DISTINCTCOUNT(dim_date[year_quarter])
+				VAR MaxD = MAX(fact_daily_trading[trading_date])
+				VAR CurrVal =
+				    IF(
+				        ISFILTERED(dim_date[year_quarter]) && SelectedQtrs = 1,
+				        [Daily Avg Turnover (Billion VND)],
+				        VAR Top30Dates =
+				            TOPN(
+				                30,
+				                FILTER(ALL(dim_date[full_date]), dim_date[full_date] <= MaxD && CALCULATE(COUNTROWS(fact_daily_trading)) > 0),
+				                dim_date[full_date],
+				                DESC
+				            )
+				        RETURN
+				            CALCULATE([Daily Avg Turnover (Billion VND)], REMOVEFILTERS(dim_date), Top30Dates)
+				    )
+				VAR PrevVal = [Daily Avg Turnover Prev Period (Billion VND)]
+				RETURN
+				    IF(
+				        NOT(ISBLANK(PrevVal)) && PrevVal > 0,
+				        DIVIDE((CurrVal - PrevVal) * 100.0, PrevVal, BLANK()),
+				        BLANK()
+				    )
+			formatString: +0.0"%";-0.0"%";0.0"%"
+			displayFolder: 08. Period-over-Period Deltas
+
+		measure 'Stock Drawdown from High (%)' =
+				VAR CurrP = [Current Close Price]
+				VAR HighP = [Stock Period High]
+				RETURN
+				    IF(
+				        NOT(ISBLANK(CurrP)) && NOT(ISBLANK(HighP)) && HighP > 0,
+				        DIVIDE((CurrP - HighP) * 100.0, HighP, 0),
+				        BLANK()
+				    )
+			formatString: +0.00"%";-0.00"%";0.00"%"
+			displayFolder: 09. Stock Tear Sheet
+
+		measure 'Stock Quarterly Profit QoQ (%)' =
+				VAR TargetYear = [Selected Fiscal Year]
+				VAR TargetQuarter = [Selected Quarter]
+				VAR CurrKey = TargetYear * 10 + VALUE(RIGHT(TargetQuarter, 1))
+				VAR PrevKey =
+				    MAXX(
+				        FILTER(
+				            ALL(fact_financial_ratios[fiscal_year], fact_financial_ratios[quarter]),
+				            fact_financial_ratios[fiscal_year] * 10 + VALUE(RIGHT(fact_financial_ratios[quarter], 1)) < CurrKey
+				        ),
+				        fact_financial_ratios[fiscal_year] * 10 + VALUE(RIGHT(fact_financial_ratios[quarter], 1))
+				    )
+				VAR PrevYear = INT(DIVIDE(PrevKey, 10))
+				VAR PrevQtr = "Q" & MOD(PrevKey, 10)
+				VAR CurrProfit = [Quarterly Net Profit (Billion VND)]
+				VAR PrevProfit =
+				    IF(
+				        NOT(ISBLANK(PrevKey)),
+				        CALCULATE(
+				            SUM(fact_financial_ratios[net_profit_billion_vnd]),
+				            fact_financial_ratios[fiscal_year] = PrevYear,
+				            fact_financial_ratios[quarter] = PrevQtr
+				        ),
+				        BLANK()
+				    )
+				RETURN
+				    IF(
+				        NOT(ISBLANK(PrevProfit)) && PrevProfit <> 0,
+				        DIVIDE((CurrProfit - PrevProfit) * 100.0, ABS(PrevProfit), BLANK()),
+				        BLANK()
+				    )
+			formatString: +0.0"%";-0.0"%";0.0"%"
+			displayFolder: 09. Stock Tear Sheet
+
+		measure 'History Quarterly ROE (%)' =
+				AVERAGE(fact_financial_ratios[roe_pct])
+			formatString: 0.00"%"
+			displayFolder: 09. Stock Tear Sheet

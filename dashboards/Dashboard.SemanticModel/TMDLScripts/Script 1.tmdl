@@ -1,0 +1,136 @@
+createOrReplace
+
+	ref table _Measures
+
+		measure 'Dynamic Period Label' =
+				VAR MinD = MIN(fact_daily_trading[trading_date])
+				VAR MaxD = MAX(fact_daily_trading[trading_date])
+				RETURN
+				    IF(
+				        NOT(ISBLANK(MinD)) && NOT(ISBLANK(MaxD)),
+				        FORMAT(MinD, "MM/YYYY") & " – " & FORMAT(MaxD, "MM/YYYY"),
+				        "Toàn kỳ"
+				    )
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Banner P1' =
+				"THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM (VN30) - TỔNG QUAN THANH KHOẢN"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Sub P1 Turnover' =
+				VAR MonthlyTbl =
+				    ADDCOLUMNS(
+				        SUMMARIZE(fact_daily_trading, dim_date[year], dim_date[month]),
+				        "@YM", dim_date[year] & "-" & FORMAT(dim_date[month], "00"),
+				        "@Val", [Total Turnover (Trillion VND)]
+				    )
+				VAR PeakRow = TOPN(1, MonthlyTbl, [@Val], DESC)
+				VAR PeakMonth = MAXX(PeakRow, [@YM])
+				VAR PeakVal = MAXX(PeakRow, [@Val])
+				RETURN
+				    "Đỉnh " & FORMAT(PeakVal, "#,##0.00") & "T vào " & PeakMonth & " | " & DISTINCTCOUNT(fact_daily_trading[ticker]) & " mã VN30"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Sub P1 Volume' =
+				"Bình quân " & FORMAT(DIVIDE([Total Volume (Million Shares)], [Trading Days Count], 0), "#,##0.00") & " triệu CP/phiên"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Sub P1 Daily Avg' =
+				VAR DailyTbl =
+				    ADDCOLUMNS(
+				        VALUES(fact_daily_trading[trading_date]),
+				        "@Val", [Total Turnover (Billion VND)]
+				    )
+				VAR MinDay = MINX(DailyTbl, [@Val])
+				VAR MaxDay = MAXX(DailyTbl, [@Val])
+				RETURN
+				    "Biên độ: " & FORMAT(MinDay, "#,##0") & " - " & FORMAT(MaxDay, "#,##0") & " Tỷ/phiên"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Sub P1 Days' =
+				"Giai đoạn " & [Dynamic Period Label] & " (HOSE)"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Title P1 Monthly' =
+				"DIỄN BIẾN GIÁ TRỊ VÀ KHỐI LƯỢNG GIAO DỊCH (" & [Dynamic Period Label] & ")"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Title P1 Top10' =
+				VAR Top10Val =
+				    CALCULATE(
+				        [Total Turnover (VND)],
+				        KEEPFILTERS(TOPN(10, ALLSELECTED(dim_company[ticker]), [Total Turnover (VND)], DESC))
+				    )
+				VAR TotalVal = CALCULATE([Total Turnover (VND)], ALLSELECTED(dim_company[ticker]))
+				VAR PctShare = DIVIDE(Top10Val * 100.0, TotalVal, 0)
+				RETURN
+				    "TOP 10 CỔ PHIẾU HÚT THANH KHOẢN NHẤT (CHIẾM " & FORMAT(PctShare, "0.00") & "%)"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Banner P2' =
+				"THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM (VN30) - HÀNH VI DÒNG TIỀN KHỐI NGOẠI"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Sub P2 Foreign Buy' =
+				"Bình quân ~" & FORMAT(DIVIDE([Foreign Buy Value (Billion VND)], [Trading Days Count], 0), "#,##0.00") & " Tỷ/phiên"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Sub P2 Foreign Sell' =
+				"Bình quân ~" & FORMAT(DIVIDE([Foreign Sell Value (Billion VND)], [Trading Days Count], 0), "#,##0.00") & " Tỷ/phiên"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Sub P2 Foreign Net' =
+				VAR MonthlyNet =
+				    ADDCOLUMNS(
+				        SUMMARIZE(fact_foreign_trading, dim_date[year], dim_date[month]),
+				        "@YM", dim_date[year] & "-" & FORMAT(dim_date[month], "00"),
+				        "@Net", [Foreign Net Value (Billion VND)]
+				    )
+				VAR TotalMonths = COUNTROWS(MonthlyNet)
+				VAR SellMonths = COUNTROWS(FILTER(MonthlyNet, [@Net] < 0))
+				VAR TotalNet = [Foreign Net Value (Billion VND)]
+				VAR MinRow = TOPN(1, MonthlyNet, [@Net], ASC)
+				VAR MaxRow = TOPN(1, MonthlyNet, [@Net], DESC)
+				VAR MinMonth = MAXX(MinRow, [@YM])
+				VAR MinVal = MAXX(MinRow, [@Net])
+				VAR MaxMonth = MAXX(MaxRow, [@YM])
+				VAR MaxVal = MAXX(MaxRow, [@Net])
+				RETURN
+				    IF(
+				        TotalNet < 0,
+				        SellMonths & "/" & TotalMonths & "T bán ròng | " & MinMonth & " (" & FORMAT(MinVal, "#,##0") & " Tỷ)",
+				        (TotalMonths - SellMonths) & "/" & TotalMonths & "T mua ròng | " & MaxMonth & " (+" & FORMAT(MaxVal, "#,##0") & " Tỷ)"
+				    )
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Title P2 Cumulative' =
+				"ĐỘNG THÁI DÒNG TIỀN KHỐI NGOẠI LŨY KẾ (" & [Dynamic Period Label] & ")"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Banner P3' =
+				"THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM (VN30) - LUÂN CHUYỂN NHÓM NGÀNH"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Title P3 Treemap' =
+				"BẢN ĐỒ PHÂN BỔ THỊ PHẦN THANH KHOẢN " & DISTINCTCOUNT(dim_sector[sector_id]) & " NHÓM NGÀNH ICB"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Title P3 Rotation' =
+				"LUÂN CHUYỂN TỶ TRỌNG THANH KHOẢN THEO QUÝ (SECTOR ROTATION)"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Banner P4' =
+				"THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM (VN30) - ĐỊNH GIÁ & KỸ THUẬT"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Title P4 Valuation' =
+				"MA TRẬN TỨ PHÂN VỊ P/E VS ROE (TÌM KIẾM VALUE CHAMPIONS " & [Selected Quarter] & "/" & [Selected Fiscal Year] & ")"
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Title P4 SMA20' =
+				"ĐỘ LỆCH GIÁ SO VỚI SMA20 PHIÊN " & FORMAT(MAX(fact_daily_trading[trading_date]), "DD/MM/YYYY")
+			displayFolder: 07. Dynamic Titles & Subtitles
+
+		measure 'Dynamic Title P4 Velocity' =
+				"VẬN TỐC VÒNG QUAY CỔ PHIẾU (" & [Dynamic Period Label] & ")"
+			displayFolder: 07. Dynamic Titles & Subtitles

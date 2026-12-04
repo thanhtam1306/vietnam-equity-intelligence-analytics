@@ -1,0 +1,24 @@
+relationship AutoDetected_2347b4cc-84ce-4df1-8512-5771d26b4875
+	fromColumn: dim_company.sector_id
+	toColumn: dim_sector.sector_id
+
+relationship 87a6dbd8-1c77-b845-2d9a-9e0e953fe27f
+	fromColumn: fact_daily_trading.ticker
+	toColumn: dim_company.ticker
+
+relationship b2bdcfcc-7783-4842-a8c5-73d7d0b1c211
+	fromColumn: fact_foreign_trading.ticker
+	toColumn: dim_company.ticker
+
+relationship 9f772f55-0712-bc87-750a-7291104eb3bf
+	fromColumn: fact_financial_ratios.ticker
+	toColumn: dim_company.ticker
+
+relationship 644eb335-b656-24cc-0421-b0bc454cff4c
+	fromColumn: fact_daily_trading.trading_date
+	toColumn: dim_date.full_date
+
+relationship 62dd6d83-5c79-1e97-7ddd-e64ce03c6fed
+	fromColumn: fact_foreign_trading.trading_date
+	toColumn: dim_date.full_date
+
