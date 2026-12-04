@@ -257,6 +257,7 @@ python -m decision_support.app
 * **GitHub Repository**: [vietnam-equity-intelligence-analytics](https://github.com/thanhtam1306/vietnam-equity-intelligence-analytics)
 
 ### 📚 Tài Liệu Báo Cáo & Đặc Tả Kỹ Thuật:
+* [Slide Deck Thuyết Trình Hội Đồng Đầu Tư — 12 Trang PDF Vector (executive_presentation.pdf)](reports/executive_presentation.pdf) · [Bản PowerPoint 2K (.pptx)](reports/executive_presentation.pptx) · [Bản Trình Chiếu Tương Tác (.html)](reports/executive_presentation.html)
 * [Báo Cáo Quản Trị Điều Hành Minto BLUF & HER-A (EXECUTIVE_INSIGHTS_BRIEF.md)](reports/EXECUTIVE_INSIGHTS_BRIEF.md)
 * [Hồ Sơ Case Study Dự Án Chuẩn STAR (PORTFOLIO_CASE_STUDY.md)](reports/PORTFOLIO_CASE_STUDY.md)
 * [Tổng Hợp 17 Bài Toán SQL & Phân Tích FAIR (SQL_ANALYTICS_FAIR_INSIGHTS.md)](reports/SQL_ANALYTICS_FAIR_INSIGHTS.md)
