@@ -4,7 +4,7 @@ createOrReplace
 
 		measure 'DSS Base URL' =
 				// URL Production trên Render (đổi sang "http://localhost:8501" nếu chỉ test cục bộ)
-				"https://vn30-analytics.onrender.com"
+				"https://vn30-equity.onrender.com"
 			displayFolder: 10. Web DSS Integration
 
 		measure 'DSS Deep-Link URL' =

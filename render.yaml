@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: vn30-analytics
+    name: vn30-equity
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt

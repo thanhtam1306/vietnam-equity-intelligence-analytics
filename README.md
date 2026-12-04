@@ -6,7 +6,7 @@
 [![Power BI](https://img.shields.io/badge/Power_BI-Enterprise_Dashboard-F2C811?logo=powerbi&logoColor=black)](https://powerbi.microsoft.com/)
 [![Apache ECharts 5](https://img.shields.io/badge/ECharts-5.0-AA344D?logo=apacheecharts&logoColor=white)](https://echarts.apache.org/)
 [![Tests](https://img.shields.io/badge/QA_Tests-105%2F105_Passed-success)]()
-[![Live Web App](https://img.shields.io/badge/Live_Demo-VN30_Analytics-1B365D?logo=render&logoColor=white)](https://vn30-analytics.onrender.com)
+[![Live Web App](https://img.shields.io/badge/Live_Demo-VN30_Analytics-1B365D?logo=render&logoColor=white)](https://vn30-equity.onrender.com)
 
 > **Định danh dự án**: `vietnam-equity-intelligence-analytics`  
 > **Mục đích**: Dự án Thực hành & Xây dựng Portfolio Data Analyst (Lĩnh vực Tài chính – Chứng khoán)  

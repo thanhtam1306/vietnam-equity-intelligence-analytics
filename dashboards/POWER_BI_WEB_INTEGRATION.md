@@ -10,7 +10,7 @@ Tài liệu hướng dẫn gắn ứng dụng Web [decision_support/app.py](file
 2. Chuyển sang chế độ **TMDL view** (thanh biểu tượng bên trái).
 3. Mở file [web_integration_v2_2.tmdl](file:///c:/vietnam-equity-intelligence-analytics/dashboards/dax/web_integration_v2_2.tmdl), copy toàn bộ nội dung dán vào TMDL view và bấm **Apply**.
 4. Kiểm tra trong bảng `_Measures` xuất hiện thư mục **`10. Web DSS Integration`** gồm 4 measures:
-   - `[DSS Base URL]`: Mặc định `"https://vn30-analytics.onrender.com"` (đổi sang `"http://localhost:8501"` nếu chỉ test cục bộ).
+   - `[DSS Base URL]`: Mặc định `"https://vn30-equity.onrender.com"` (đổi sang `"http://localhost:8501"` nếu chỉ test cục bộ).
    - `[DSS Deep-Link URL]`: Tự động ghép bộ lọc Slicer hiện tại (`quarter`, `sector`, `market_cap_tier`, `ticker`).
    - `[DSS Embed HTML]`: Sinh thẻ `<iframe>` gọn (`?embed=1&theme=light&page=tro_ly_web`) cho visual `HTML Content`.
    - `[DSS Sync Context Label]`: Hiển thị ngữ cảnh đang truyền sang Web.
@@ -38,7 +38,7 @@ Cách này hoạt động 100% ổn định ngay cả khi chạy cục bộ `htt
 ### Lưu ý quan trọng về HTTPS khi nhúng `iframe`
 - Power BI Desktop / Service chạy trong sandbox HTTPS nên có thể chặn `iframe` trỏ tới `http://localhost:8501` (Mixed Content).
 - Để khung `iframe` hiển thị mượt trên mọi máy:
-  1. **Cách 1 (Khuyên dùng cho Portfolio / chia sẻ)**: Đẩy repo lên GitHub và deploy miễn phí lên Render bằng [render.yaml](file:///c:/vietnam-equity-intelligence-analytics/render.yaml) đã cấu hình sẵn → lấy URL dạng `https://vn30-analytics.onrender.com` dán vào Measure `[DSS Base URL]`.
+  1. **Cách 1 (Khuyên dùng cho Portfolio / chia sẻ)**: Đẩy repo lên GitHub và deploy miễn phí lên Render bằng [render.yaml](file:///c:/vietnam-equity-intelligence-analytics/render.yaml) đã cấu hình sẵn → lấy URL dạng `https://vn30-equity.onrender.com` dán vào Measure `[DSS Base URL]`.
   2. **Cách 2 (Demo nhanh trên máy cá nhân)**: Chạy `cloudflared tunnel --url http://localhost:8501` để lấy 1 URL `https://*.trycloudflare.com` tạm thời rồi dán vào `[DSS Base URL]`.
 
 ---
