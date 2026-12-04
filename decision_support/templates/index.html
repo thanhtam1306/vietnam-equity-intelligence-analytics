@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261204i" />
-  <script src="{{ url_for('static', filename='vendor/echarts.min.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261204j" />
+  <script defer src="{{ url_for('static', filename='vendor/echarts.min.js') }}?v=5.5.0"></script>
 </head>
 <body class="{{ 'embed-mode' if embed_mode else '' }}">
   <!-- 1. TOP NAVIGATION BAR -->
@@ -348,6 +348,7 @@
     </div>
   </aside>
 
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=20261204h"></script>
+  <script>window.__INITIAL_DATA__ = {{ initial_data | tojson }};</script>
+  <script defer src="{{ url_for('static', filename='js/app.js') }}?v=20261204j"></script>
 </body>
 </html>

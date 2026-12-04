@@ -60,8 +60,10 @@ def allow_powerbi_iframe(response):
     response.headers["Access-Control-Max-Age"] = "86400"
     if response.mimetype == "text/html":
         response.headers["Cache-Control"] = "no-store, max-age=0"
+    elif request.path.startswith("/static/vendor/"):
+        # Thư viện vendor bất biến (echarts.min.js ~1MB): cache dài hạn để WebView2 không tải lại khi đổi Slicer
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     elif request.path.startswith("/static/"):
-        # Cache echarts.min.js (~1MB) và static assets có ?v= trên WebView2 để chuyển Slicer mượt tức thì
         response.headers["Cache-Control"] = "public, max-age=604800"
     return response
 
@@ -108,28 +110,7 @@ def _extract_filters(payload: Optional[Dict[str, Any]]) -> Dict[str, Optional[st
     }
 
 
-@app.route("/")
-def index():
-    embed_mode = (request.args.get("embed") or "").strip().lower() in ("1", "true")
-    return render_template("index.html", embed_mode=embed_mode)
-
-
-@app.route("/favicon.ico")
-def favicon():
-    return send_from_directory(
-        os.path.join(app.static_folder or "static", "img"),
-        "favicon.svg",
-        mimetype="image/svg+xml",
-    )
-
-
-@app.route("/api/health", methods=["GET"])
-def api_health():
-    return jsonify(test_connection())
-
-
-@app.route("/api/init", methods=["GET"])
-def api_init():
+def _build_init_payload() -> Dict[str, Any]:
     engine = get_equity_engine()
     health = _get_cached_health()
     meta = load_metadata_snapshot()
@@ -161,19 +142,43 @@ def api_init():
     explicit_sid = (request.args.get("session_id") or "").strip() or None
     chat_history = get_history(_resolve_chat_session_key(explicit_sid))
 
-    return jsonify(
-        {
-            "health": health,
-            "llm_enabled": engine.semantic_analyst.is_available(),
-            "metadata": meta,
-            "applied_filters": init_filters,
-            "active_page": active_page,
-            "kpis": kpis,
-            "initial_result": initial_result,
-            "initial_simulation": initial_sim,
-            "chat_history": chat_history,
-        }
+    return {
+        "health": health,
+        "llm_enabled": engine.semantic_analyst.is_available(),
+        "metadata": meta,
+        "applied_filters": init_filters,
+        "active_page": active_page,
+        "kpis": kpis,
+        "initial_result": initial_result,
+        "initial_simulation": initial_sim,
+        "chat_history": chat_history,
+    }
+
+
+@app.route("/")
+def index():
+    embed_mode = (request.args.get("embed") or "").strip().lower() in ("1", "true")
+    initial_data = _build_init_payload()
+    return render_template("index.html", embed_mode=embed_mode, initial_data=initial_data)
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return send_from_directory(
+        os.path.join(app.static_folder or "static", "img"),
+        "favicon.svg",
+        mimetype="image/svg+xml",
     )
+
+
+@app.route("/api/health", methods=["GET"])
+def api_health():
+    return jsonify(test_connection())
+
+
+@app.route("/api/init", methods=["GET"])
+def api_init():
+    return jsonify(_build_init_payload())
 
 
 @app.route("/api/kpis", methods=["POST"])

@@ -1398,15 +1398,21 @@ async function initApp() {
   // Policy search
   document.getElementById("policySearch").addEventListener("input", (e) => renderPolicies(e.target.value));
 
-  // Initial load from backend (truyền đồng bộ bộ lọc từ Power BI URL nếu có)
-  const initQuery = new URLSearchParams();
-  ["quarter", "sector", "market_cap_tier", "ticker", "q", "page"].forEach((k) => {
-    const v = (urlParams.get(k) || "").trim();
-    if (v) initQuery.set(k, v);
-  });
-  const initUrl = initQuery.toString() ? `/api/init?${initQuery.toString()}` : "/api/init";
-  const resp = await fetch(initUrl, { credentials: "omit" });
-  const data = await resp.json();
+  // Initial load: ưu tiên dữ liệu bootstrap đã nhúng sẵn trong HTML (cắt 1 vòng mạng ~800ms)
+  let data = null;
+  if (window.__INITIAL_DATA__ && typeof window.__INITIAL_DATA__ === "object") {
+    data = window.__INITIAL_DATA__;
+    window.__INITIAL_DATA__ = null;
+  } else {
+    const initQuery = new URLSearchParams();
+    ["quarter", "sector", "market_cap_tier", "ticker", "q", "page"].forEach((k) => {
+      const v = (urlParams.get(k) || "").trim();
+      if (v) initQuery.set(k, v);
+    });
+    const initUrl = initQuery.toString() ? `/api/init?${initQuery.toString()}` : "/api/init";
+    const resp = await fetch(initUrl, { credentials: "omit" });
+    data = await resp.json();
+  }
 
   const h = data.health || {};
   const fmtVnDate = (iso) => {
