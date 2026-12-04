@@ -1,8 +1,8 @@
-# PORTFOLIO CASE STUDY: VIETNAM EQUITY MARKET INTELLIGENCE & CAPITAL FLOW ANALYTICS
+# <img src="../decision_support/static/img/logo.svg" width="28" height="28" alt="VN30 Analytics" align="absmiddle" /> PORTFOLIO CASE STUDY: VIETNAM EQUITY MARKET INTELLIGENCE & CAPITAL FLOW ANALYTICS
 
 > **Phạm vi dữ liệu thực chứng**: `20/11/2025 – 19/11/2026` (246 phiên giao dịch thực tế · 30 cổ phiếu trọng điểm HOSE/HNX · 9 nhóm ngành ICB · 7 quý BCTC `Q1/2025 – Q3/2026` · 10 văn bản pháp lý thị trường vốn)  
 > **Định dạng trình bày**: Chuẩn STAR (*Situation – Task – Action – Result*) · 100% số liệu đối soát trực tiếp từ `warehouse/vietnam_equity.duckdb` & `dashboards/Dashboard.pbix`  
-> **Chuẩn kiểm định**: 5 Data Quality Gates + 5-Layer QA Gate (**104/104 tests PASS**, 0 lỗi P0/P1/P2)
+> **Chuẩn kiểm định**: 5 Data Quality Gates + 5-Layer QA Gate (**105/105 tests PASS**, 0 lỗi P0/P1/P2)
 
 ---
 

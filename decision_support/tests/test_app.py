@@ -19,9 +19,21 @@ def test_index_page_renders_clean_light_ui(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert "VN30 Analytics" in html
+    assert 'class="brand-logo"' in html
+    assert 'rel="icon"' in html
     assert "Tra cứu dữ liệu" in html
     assert "Thử nghiệm tỷ trọng danh mục" in html
     assert "Quy định &amp; Văn bản" in html
+
+
+def test_brand_logo_and_favicon_assets(client):
+    for path in ("/static/img/logo.svg", "/static/img/favicon.svg", "/favicon.ico"):
+        resp = client.get(path)
+        assert resp.status_code == 200
+        assert "svg" in resp.mimetype
+        body = resp.get_data(as_text=True)
+        assert "<svg" in body
+        assert "viewBox=" in body
 
 
 def test_api_health(client):

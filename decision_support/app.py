@@ -15,7 +15,7 @@ import time
 from typing import Any, Dict, Optional, Tuple
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
 
 from decision_support.core.catalog import load_metadata_snapshot, sanitize_filters_against_catalog
 from decision_support.core.chat_store import (
@@ -112,6 +112,15 @@ def _extract_filters(payload: Optional[Dict[str, Any]]) -> Dict[str, Optional[st
 def index():
     embed_mode = (request.args.get("embed") or "").strip().lower() in ("1", "true")
     return render_template("index.html", embed_mode=embed_mode)
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return send_from_directory(
+        os.path.join(app.static_folder or "static", "img"),
+        "favicon.svg",
+        mimetype="image/svg+xml",
+    )
 
 
 @app.route("/api/health", methods=["GET"])

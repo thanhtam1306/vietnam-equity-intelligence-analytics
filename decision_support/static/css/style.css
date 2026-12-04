@@ -81,14 +81,14 @@ body {
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 
 .brand-btn {
   background: none;
   border: none;
   cursor: pointer;
-  padding: 4px 6px;
+  padding: 4px 8px 4px 6px;
   margin-left: -6px;
   border-radius: var(--radius);
   font-family: inherit;
@@ -99,18 +99,37 @@ body {
   background: var(--subtle-bg);
 }
 
-.brand-mark {
-  width: 9px;
-  height: 18px;
-  background: var(--navy);
-  border-radius: 2px;
-  display: inline-block;
+.brand-logo {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.brand-logo-bg {
+  fill: var(--navy);
+  transition: fill 0.15s ease;
+}
+
+.brand-logo-trend {
+  stroke: #34D399;
+}
+
+.brand-logo-dot {
+  fill: #34D399;
 }
 
 .brand-name {
   font-size: 15px;
   font-weight: 700;
   color: var(--accent-text);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.brand-name-sub {
+  font-weight: 500;
+  color: var(--text-sec);
   letter-spacing: -0.01em;
 }
 

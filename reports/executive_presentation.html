@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Phân tích Dòng tiền &amp; Chiến lược Phân bổ Danh mục VN30</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%20width%3D%2232%22%20height%3D%2232%22%3E%0A%20%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2230%22%20height%3D%2230%22%20rx%3D%227%22%20fill%3D%22%231B365D%22/%3E%0A%20%20%3Crect%20x%3D%226.5%22%20y%3D%2219%22%20width%3D%224%22%20height%3D%227%22%20rx%3D%221%22%20fill%3D%22%2393C5FD%22%20fill-opacity%3D%220.78%22/%3E%0A%20%20%3Crect%20x%3D%2214%22%20y%3D%2214.5%22%20width%3D%224%22%20height%3D%2211.5%22%20rx%3D%221%22%20fill%3D%22%23DBEAFE%22%20fill-opacity%3D%220.92%22/%3E%0A%20%20%3Crect%20x%3D%2221.5%22%20y%3D%2210%22%20width%3D%224%22%20height%3D%2216%22%20rx%3D%221%22%20fill%3D%22%23FFFFFF%22/%3E%0A%20%20%3Cpath%20d%3D%22M6.5%2014.5%20L12.5%2011%20L17%2013.2%20L24.5%206.5%22%20fill%3D%22none%22%20stroke%3D%22%2334D399%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%0A%20%20%3Ccircle%20cx%3D%2224.5%22%20cy%3D%226.5%22%20r%3D%222.2%22%20fill%3D%22%2334D399%22/%3E%0A%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -136,6 +137,22 @@
   /* 1. COVER SLIDE */
   .cover-slide { justify-content: space-between; }
   .cover-body { position: relative; z-index: 2; margin-top: 28px; max-width: 1020px; }
+  .cover-brand-row {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 24px; flex-wrap: wrap;
+  }
+  .cover-brand-row .cover-badge { margin-bottom: 0; }
+  .cover-brand-lockup {
+    display: inline-flex; align-items: center; gap: 9px;
+  }
+  .cover-brand-lockup svg { width: 28px; height: 28px; display: block; flex-shrink: 0; }
+  .cover-brand-name {
+    font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+    font-size: 15px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.02em;
+  }
+  .cover-brand-name span { font-weight: 500; color: #94A3B8; }
+  .cover-brand-sep {
+    width: 1px; height: 18px; background: rgba(255,255,255,0.22);
+  }
   .cover-badge {
     display: inline-flex; align-items: center; gap: 8px;
     padding: 6px 14px; border-radius: 999px;
@@ -418,10 +435,10 @@
           <div class="cover-grid"></div>
           <div class="cover-accent-rail"></div>
           <div class="cover-body">
-            <div class="cover-badge">VIETNAM EQUITY MARKET INTELLIGENCE · VN30 RESEARCH</div>
+            <div class="cover-brand-row"><div class="cover-brand-lockup"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="6" fill="#1B365D"/><rect x="1.5" y="1.5" width="29" height="29" rx="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="1"/><rect x="6.5" y="19" width="4" height="7" rx="1" fill="#93C5FD" fill-opacity="0.78"/><rect x="14" y="14.5" width="4" height="11.5" rx="1" fill="#DBEAFE" fill-opacity="0.92"/><rect x="21.5" y="10" width="4" height="16" rx="1" fill="#FFFFFF"/><path d="M6.5 14.5 L12.5 11 L17 13.2 L24.5 6.5" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.5" cy="6.5" r="2" fill="#34D399"/></svg><span class="cover-brand-name">VN30 <span>Analytics</span></span></div><span class="cover-brand-sep"></span><div class="cover-badge">VIETNAM EQUITY MARKET INTELLIGENCE · VN30 RESEARCH</div></div>
             <h1 class="cover-title">Phân tích Dòng tiền Thị trường<br>&amp; Chiến lược Phân bổ Danh mục VN30</h1>
             <p class="cover-subtitle">Đánh giá toàn diện thanh khoản 246 phiên, áp lực bán ròng khối ngoại, định giá Q3/2026 và kiểm chứng backtest tổ hợp phòng thủ chủ động 45/25/10/20%.</p>
-            <div class="cover-pills"><div class="cover-pill"><span class="cp-val">2.449,5T</span><span class="cp-lbl">Tổng GTGD 246 phiên</span></div><div class="cover-pill"><span class="cp-val">+7,42%</span><span class="cp-lbl">Alpha vượt VN30 EW</span></div><div class="cover-pill"><span class="cp-val">8 Mã Lõi</span><span class="cp-lbl">Value Champions Q3/2026</span></div><div class="cover-pill"><span class="cp-val">104/104</span><span class="cp-lbl">Automated QA Tests Pass</span></div></div>
+            <div class="cover-pills"><div class="cover-pill"><span class="cp-val">2.449,5T</span><span class="cp-lbl">Tổng GTGD 246 phiên</span></div><div class="cover-pill"><span class="cp-val">+7,42%</span><span class="cp-lbl">Alpha vượt VN30 EW</span></div><div class="cover-pill"><span class="cp-val">8 Mã Lõi</span><span class="cp-lbl">Value Champions Q3/2026</span></div><div class="cover-pill"><span class="cp-val">105/105</span><span class="cp-lbl">Automated QA Tests Pass</span></div></div>
           </div>
           <div class="cover-footer">
             
@@ -1034,10 +1051,10 @@
           <div class="cover-grid"></div>
           <div class="closing-grid">
             <div class="closing-left">
-              <div class="cover-badge">TỔNG KẾT &amp; TRAO ĐỔI</div>
+              <div class="cover-brand-row"><div class="cover-brand-lockup"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="6" fill="#1B365D"/><rect x="1.5" y="1.5" width="29" height="29" rx="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="1"/><rect x="6.5" y="19" width="4" height="7" rx="1" fill="#93C5FD" fill-opacity="0.78"/><rect x="14" y="14.5" width="4" height="11.5" rx="1" fill="#DBEAFE" fill-opacity="0.92"/><rect x="21.5" y="10" width="4" height="16" rx="1" fill="#FFFFFF"/><path d="M6.5 14.5 L12.5 11 L17 13.2 L24.5 6.5" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.5" cy="6.5" r="2" fill="#34D399"/></svg><span class="cover-brand-name">VN30 <span>Analytics</span></span></div><span class="cover-brand-sep"></span><div class="cover-badge">TỔNG KẾT &amp; TRAO ĐỔI</div></div>
               <h1 class="closing-title">Cảm ơn &amp; Sẵn sàng trao đổi chi tiết</h1>
               <p class="closing-sub">Toàn bộ Kho dữ liệu DuckDB/PG18, báo cáo Power BI 6 trang và ứng dụng mô phỏng danh mục sẵn sàng trình diễn trực tiếp.</p>
-              <div class="closing-stats"><div class="close-stat"><div class="cs-val">246 Phiên</div><div class="cs-lbl">Dữ liệu thực chứng VN30</div></div><div class="close-stat"><div class="cs-val">+7,42%</div><div class="cs-lbl">Alpha Backtest kiểm chứng</div></div><div class="close-stat"><div class="cs-val">104/104</div><div class="cs-lbl">Bài kiểm thử tự động PASS</div></div></div>
+              <div class="closing-stats"><div class="close-stat"><div class="cs-val">246 Phiên</div><div class="cs-lbl">Dữ liệu thực chứng VN30</div></div><div class="close-stat"><div class="cs-val">+7,42%</div><div class="cs-lbl">Alpha Backtest kiểm chứng</div></div><div class="close-stat"><div class="cs-val">105/105</div><div class="cs-lbl">Bài kiểm thử tự động PASS</div></div></div>
             </div>
             <div class="closing-card">
               <div class="cc-head">THÔNG TIN LIÊN HỆ</div>

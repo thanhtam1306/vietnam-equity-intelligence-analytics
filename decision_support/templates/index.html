@@ -4,10 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VN30 Analytics — Phân tích Dòng tiền & Định giá</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}?v=20261204i" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261204h" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261204i" />
   <script src="{{ url_for('static', filename='vendor/echarts.min.js') }}"></script>
 </head>
 <body class="{{ 'embed-mode' if embed_mode else '' }}">
@@ -15,8 +16,16 @@
   <header class="topbar">
     <div class="topbar-left">
       <button type="button" id="btnBrandReset" class="brand brand-btn" title="Đặt lại trang mặc định (vẫn giữ hội thoại đang hỏi)">
-        <span class="brand-mark"></span>
-        <span class="brand-name">VN30 Analytics</span>
+        <svg class="brand-logo" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+          <rect class="brand-logo-bg" x="1" y="1" width="30" height="30" rx="6" />
+          <rect x="1.5" y="1.5" width="29" height="29" rx="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1" />
+          <rect x="6.5" y="19" width="4" height="7" rx="1" fill="#93C5FD" fill-opacity="0.72" />
+          <rect x="14" y="14.5" width="4" height="11.5" rx="1" fill="#DBEAFE" fill-opacity="0.9" />
+          <rect x="21.5" y="10" width="4" height="16" rx="1" fill="#FFFFFF" />
+          <path class="brand-logo-trend" d="M6.5 14.5 L12.5 11 L17 13.2 L24.5 6.5" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle class="brand-logo-dot" cx="24.5" cy="6.5" r="2" />
+        </svg>
+        <span class="brand-name">VN30 <span class="brand-name-sub">Analytics</span></span>
       </button>
       <nav class="main-tabs" role="tablist">
         <button class="tab-btn active" data-tab="research" role="tab">Tra cứu dữ liệu</button>

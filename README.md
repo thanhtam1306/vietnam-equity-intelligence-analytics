@@ -1,11 +1,12 @@
-# HỆ THỐNG PHÂN TÍCH THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM & DÒNG TIỀN KHỐI NGOẠI (VN30 LIVE 11/2025 – 11/2026)
+# <img src="decision_support/static/img/logo.svg" width="32" height="32" alt="VN30 Analytics" align="absmiddle" /> HỆ THỐNG PHÂN TÍCH THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM & DÒNG TIỀN KHỐI NGOẠI (VN30 LIVE 11/2025 – 11/2026)
 
 [![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18.0-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![DuckDB](https://img.shields.io/badge/DuckDB-1.0+-FFF000?logo=duckdb&logoColor=black)](https://duckdb.org/)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Power BI](https://img.shields.io/badge/Power_BI-Enterprise_Dashboard-F2C811?logo=powerbi&logoColor=black)](https://powerbi.microsoft.com/)
 [![Apache ECharts 5](https://img.shields.io/badge/ECharts-5.0-AA344D?logo=apacheecharts&logoColor=white)](https://echarts.apache.org/)
-[![Tests](https://img.shields.io/badge/QA_Tests-104%2F104_Passed-success)]()
+[![Tests](https://img.shields.io/badge/QA_Tests-105%2F105_Passed-success)]()
+[![Live Web App](https://img.shields.io/badge/Live_Demo-VN30_Analytics-1B365D?logo=render&logoColor=white)](https://vn30-analytics.onrender.com)
 
 > **Định danh dự án**: `vietnam-equity-intelligence-analytics`  
 > **Mục đích**: Dự án Thực hành & Xây dựng Portfolio Data Analyst (Lĩnh vực Tài chính – Chứng khoán)  
@@ -27,7 +28,7 @@ Dự án triển khai trọn vẹn chu trình phân tích dữ liệu chuẩn do
 2. **Kimball Star Schema Data Modeling**: Thiết kế kho dữ liệu phân tích đồng bộ song song trên **DuckDB** và **PostgreSQL 18** gồm 4 Bảng Chiều (Dim) và 3 Bảng Sự Kiện (Fact) với đầy đủ Primary/Foreign Keys và B-Tree Indexes.
 3. **Advanced SQL Analytics**: Triển khai 17 truy vấn SQL phân tích nâng cao (CTEs, Window Functions `ROWS BETWEEN 19 PRECEDING`, `LEAD()` T+1/T+2, `NTILE(4)`, Pareto 80/20, phân kỳ giá–khối lượng, Z-Score $+2\sigma$).
 4. **Power BI Reporting & 81 Explicit DAX Measures**: Xây dựng Dashboard 6 trang chuẩn Enterprise (4 trang phân tích chính đồng bộ Sync Slicers, Trang 5 Drill-through `Chi tiết CP` 7 quý và Trang 6 nhúng trực tiếp ứng dụng Web qua TMDL).
-5. **Ứng dụng Web Tra cứu & Backtest Danh mục (`decision_support/`)**: Ứng dụng Flask + Apache ECharts 5 chạy cục bộ và nhúng `iframe` trong Power BI (`?embed=1`), hỗ trợ tra cứu dữ liệu, so sánh đa mã, tra cứu công thức DAX và backtest NAV 246 phiên — được kiểm định qua **5-Layer QA Gate (104/104 tests PASS)**.
+5. **Ứng dụng Web Tra cứu & Backtest Danh mục (`decision_support/`)**: Ứng dụng Flask + Apache ECharts 5 chạy cục bộ và nhúng `iframe` trong Power BI (`?embed=1`), hỗ trợ tra cứu dữ liệu, so sánh đa mã, tra cứu công thức DAX và backtest NAV 246 phiên — được kiểm định qua **5-Layer QA Gate (105/105 tests PASS)**.
 
 ---
 

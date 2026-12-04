@@ -3,8 +3,8 @@ createOrReplace
 	ref table _Measures
 
 		measure 'DSS Base URL' =
-				// Đổi sang URL HTTPS (Render / Cloudflare Tunnel) khi nhúng iframe trên Power BI Desktop/Service
-				"http://localhost:8501"
+				// URL Production trên Render (đổi sang "http://localhost:8501" nếu chỉ test cục bộ)
+				"https://vn30-analytics.onrender.com"
 			displayFolder: 10. Web DSS Integration
 
 		measure 'DSS Deep-Link URL' =
