@@ -1145,13 +1145,18 @@ body.embed-mode .query-meta {
 }
 
 body.embed-mode .split-grid {
-  grid-template-columns: 1fr 1.12fr;
+  grid-template-columns: 1fr 1.18fr;
   gap: 8px;
+}
+
+body.embed-mode .split-grid > * {
+  min-width: 0;
 }
 
 body.embed-mode .panel {
   padding: 9px 11px;
   gap: 6px;
+  min-width: 0;
 }
 
 body.embed-mode .panel-header {
@@ -1172,13 +1177,32 @@ body.embed-mode .chart-canvas {
 
 body.embed-mode .table-scroll {
   max-height: 252px;
+  overflow-x: auto;
+  overflow-y: auto;
 }
 
-body.embed-mode .data-table th,
+body.embed-mode .data-table {
+  table-layout: auto;
+  width: 100%;
+}
+
+body.embed-mode .data-table th {
+  padding: 4px 5px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
 body.embed-mode .data-table td {
   padding: 4px 5px;
   font-size: 11px;
   white-space: nowrap;
+}
+
+body.embed-mode .data-table td:nth-child(2) {
+  max-width: 98px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 body.embed-mode .note-panel {
@@ -1191,6 +1215,15 @@ body.embed-mode .note-list li {
 
 body.embed-mode .sql-bar {
   padding: 6px 10px;
+}
+
+body.embed-mode .sql-toggle {
+  min-width: 0;
+  flex: 1;
+}
+
+body.embed-mode .sql-preview {
+  max-width: 100%;
 }
 
 /* Đưa nút Hỏi dữ liệu VN30 lên góc phải thanh topbar trong embed-mode để không đè lên bảng hay nhận định */
